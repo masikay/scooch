@@ -6,7 +6,7 @@ SOURCES = metadata.json extension.js prefs.js stylesheet.css lib schemas
 
 pack:
 	mkdir -p $(BUILD)
-	gnome-extensions pack --force --extra-source=lib --out-dir=$(BUILD) .
+	gnome-extensions pack --force --extra-source=lib --extra-source=LICENSE --out-dir=$(BUILD) .
 
 install: pack
 	gnome-extensions install --force $(BUILD)/$(UUID).shell-extension.zip

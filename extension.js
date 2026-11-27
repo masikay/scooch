@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Paolo Astolfi
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Scooch: automatic tiling for GNOME Shell, modelled on COSMIC desktop.
 //
 // The extension also runs in the "unlock-dialog" session mode (see
