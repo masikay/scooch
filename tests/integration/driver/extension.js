@@ -2,7 +2,9 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
+import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -91,6 +93,152 @@ export default class Driver extends Extension {
             resolve();
         }));
         stream.close(null);
+    }
+
+    // The border must follow the corners each application draws.
+    async _corners(manager) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const hint = () => manager()._decorations._hint;
+        const radii = () => {
+            const node = hint().get_theme_node();
+            return [St.Corner.TOPLEFT, St.Corner.TOPRIGHT, St.Corner.BOTTOMRIGHT, St.Corner.BOTTOMLEFT]
+                .map(corner => node.get_border_radius(corner));
+        };
+        const measured = async (title, window) => {
+            window.activate(global.get_current_time());
+            await sleep(2500);
+            const detected = manager()._corners.radiiFor(window);
+            this._log(`INFO ${title}: class ${window.get_wm_class()} measured ${JSON.stringify(detected)} ` +
+                `border ${hint().visible ? radii() : 'hidden'}`);
+            await this._screenshot(`corners-${title}`);
+            const r = window.get_frame_rect();
+            this._log(`INFO ${title}: frame ${r.x} ${r.y} ${r.width} ${r.height}`);
+            return detected;
+        };
+        const close = (value, expected) => value &&
+            value.every((radius, i) => Math.abs(radius - expected[i]) <= 1);
+
+        for (const [title, top, bottom] of [['R24', 24, 24], ['R8', 8, 0], ['R0', 0, 0]]) {
+            await this._open(title, `${top}`, `${bottom}`);
+            const value = await measured(title, this._window(title));
+            const expected = [top, top, bottom, bottom];
+            this._check(close(value, expected) &&
+                same(radii(), value.map(r => r ? r + 3 : 0)),
+            `border follows corners of radius ${top}/${bottom}`, `${value} ${radii()}`);
+            this._window(title).delete(global.get_current_time());
+            await sleep(900);
+        }
+
+        // Real applications, each with a throwaway profile.
+        const profile = name => GLib.build_filenamev([GLib.getenv('HOME'), name]);
+        const browsers = {
+            firefox: ['firefox', '--no-remote', '--profile', profile('firefox'), 'about:blank'],
+            brave: ['brave-origin-stable', `--user-data-dir=${profile('brave')}`,
+                '--ozone-platform=wayland', '--no-first-run', '--password-store=basic', 'about:blank'],
+        };
+        for (const [name, argv] of Object.entries(browsers)) {
+            if (!GLib.find_program_in_path(argv[0]))
+                continue;
+            GLib.mkdir_with_parents(profile(name), 0o700);
+            // Skips the welcome window shown on the first start.
+            if (name === 'brave')
+                GLib.file_set_contents(`${profile(name)}/First Run`, '');
+            const known = new Set(global.get_window_actors().map(a => a.meta_window));
+            const process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+            let window = null;
+            for (let i = 0; i < 150 && !window; i++) {
+                await sleep(100);
+                window = global.get_window_actors().map(a => a.meta_window)
+                    .find(w => !known.has(w) && w.get_window_type() === Meta.WindowType.NORMAL);
+            }
+            if (window) {
+                await sleep(4000);
+                const value = await measured(name, window);
+                // Both round at least their top corners.
+                this._check(!!value && hint().visible && value[0] >= 5 && value[1] >= 5,
+                    `corners of ${name} measured`, `${value}`);
+                window.delete(global.get_current_time());
+            } else {
+                this._log(`INFO ${name} did not open a window`);
+            }
+            await sleep(1000);
+            process.force_exit();
+        }
+    }
+
+    // Top bar menu, master switch, theme accent color and corners.
+    async _panel(area, manager, lookup) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const settings = lookup().stateObj.getSettings();
+        const indicator = () => lookup().stateObj._panelIndicator;
+        const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'});
+        const items = () => indicator().menu._getMenuItems();
+        const hint = () => manager()._decorations._hint;
+        const border = () => {
+            const node = hint().get_theme_node();
+            const c = node.get_border_color(St.Side.TOP);
+            return [[c.red, c.green, c.blue], node.get_border_radius(St.Corner.TOPLEFT),
+                node.get_border_width(St.Side.TOP)];
+        };
+
+        this._check(Main.panel.statusArea['scooch@astolfisullaluna.it'] === indicator() &&
+            indicator().visible, 'menu is in the top bar');
+
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        await sleep(600);
+        this._check(same(border().slice(1), [18, 3]), 'border radius follows the window corners',
+            `${border()}`);
+        await this._screenshot('corner');
+
+        indicator().menu.open();
+        await sleep(600);
+        await this._screenshot('menu');
+        const slider = items().find(i => i.slider);
+        slider.slider.value = 0.5;
+        await sleep(300);
+        this._check(settings.get_int('inner-gap') === 32, 'slider changes the gap',
+            `${settings.get_int('inner-gap')}`);
+        settings.reset('inner-gap');
+        await sleep(300);
+        this._check(slider.slider.value === 0.125, 'slider follows the setting', `${slider.slider.value}`);
+
+        // Click the master switch with the pointer, the menu must stay open.
+        const master = items()[0];
+        const [x, y] = master.get_transformed_position();
+        const click = () => this._click([x + master.width / 2, y + master.height / 2]);
+        await click();
+        await sleep(900);
+        this._check(!settings.get_boolean('tiling-enabled') && indicator().menu.isOpen,
+            'master switch turns Scooch off, menu stays open');
+        this._check(!this._fills(area, 'A', 'B', 'D') && !hint().visible,
+            'windows restored and border hidden', this._dump('A', 'B', 'D'));
+        this._check(wm.get_strv('maximize').includes('<Super>Up'), 'system shortcuts back while off');
+        await click();
+        await sleep(900);
+        this._check(settings.get_boolean('tiling-enabled') && this._fills(area, 'A', 'B', 'D') &&
+            !wm.get_strv('maximize').includes('<Super>Up'), 'master switch turns Scooch on again',
+        this._dump('A', 'B', 'D'));
+        indicator().menu.close();
+        await sleep(600);
+
+        // A theme with its own hardcoded accent.
+        const css = Gio.File.new_for_path(`${GLib.getenv('XDG_DATA_HOME')}/accent.css`);
+        css.replace_contents('.button.default { background-color: #94e2d5; }', null, false,
+            Gio.FileCreateFlags.NONE, null);
+        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+        theme.load_stylesheet(css);
+        settings.set_boolean('auto-corner-radius', false);
+        settings.set_int('window-corner-radius', 14);
+        await sleep(600);
+        this._window('B').activate(global.get_current_time());
+        await sleep(900);
+        this._check(same(border(), [[0x94, 0xe2, 0xd5], 17, 3]), 'border uses the theme accent',
+            `${border()}`);
+        await this._screenshot('border');
+        theme.unload_stylesheet(css);
+        settings.reset('window-corner-radius');
+        settings.reset('auto-corner-radius');
     }
 
     // Stacks, tabs, active hint, animations and keyboard resizing.
@@ -200,6 +348,13 @@ export default class Driver extends Extension {
         }
         this._check(moving, 'geometry changes are animated', `${before} ${this._dump('A')}`);
         await sleep(1600);
+        // These tiles are shorter than the minimum height of the windows.
+        const placed = t => {
+            const target = manager()._windows.get(this._window(t)).target;
+            return this._rect(t)[0] === target.x && this._rect(t)[1] === target.y;
+        };
+        this._check(placed('A') && placed('B'), 'windows too big for their tile are still placed',
+            this._dump('A', 'B'));
         this._check(actor.scale_x === 1 && actor.scale_y === 1 &&
             actor.translation_x === 0 && actor.translation_y === 0 && hint().visible,
         'animation ends cleanly');
@@ -270,9 +425,9 @@ export default class Driver extends Extension {
         await sleep(1200);
     }
 
-    async _open(title) {
+    async _open(title, ...args) {
         const script = GLib.getenv('SCOOCH_WINDOW');
-        this._procs.push(Gio.Subprocess.new(['gjs', '-m', script, title], Gio.SubprocessFlags.NONE));
+        this._procs.push(Gio.Subprocess.new(['gjs', '-m', script, title, ...args], Gio.SubprocessFlags.NONE));
         for (let i = 0; i < 100 && !this._window(title); i++)
             await sleep(100);
         await sleep(700);
@@ -420,7 +575,7 @@ export default class Driver extends Extension {
             return [x + w / 2, y + h / 2];
         };
 
-        const indicator = () => lookup().stateObj._indicator._toggle.checked;
+        const indicator = () => lookup().stateObj._quickToggle._toggle.checked;
         await this._press(Clutter.KEY_Super_L, Clutter.KEY_y);
         this._check(!manager().isActiveWorkspaceTiled() && !indicator(), 'Super+Y turns tiling off');
         await this._press(Clutter.KEY_Super_L, Clutter.KEY_y);
@@ -453,6 +608,8 @@ export default class Driver extends Extension {
         await sleep(1000);
 
         await this._extras(area, manager, lookup);
+        await this._panel(area, manager, lookup);
+        await this._corners(manager);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});
         await sleep(4000);

@@ -110,5 +110,22 @@
       <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
       <summary>Enter resize mode, shrinking the window</summary>
     </key>
+    <key name="tiling-enabled" type="b">
+      <default>true</default>
+      <summary>Master switch for tiling and shortcuts</summary>
+    </key>
+    <key name="show-panel-indicator" type="b">
+      <default>true</default>
+      <summary>Show the Scooch menu in the top bar</summary>
+    </key>
+    <key name="auto-corner-radius" type="b">
+      <default>true</default>
+      <summary>Measure the corner radius of each window</summary>
+    </key>
+    <key name="window-corner-radius" type="i">
+      <range min="0" max="32"/>
+      <default>15</default>
+      <summary>Corner radius used when it is not measured</summary>
+    </key>
   </schema>
 </schemalist>

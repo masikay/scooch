@@ -14,6 +14,8 @@ export default class ScoochPreferences extends ExtensionPreferences {
 
         const tiling = new Adw.PreferencesGroup({title: 'Tiling'});
         page.add(tiling);
+        this._addSwitch(tiling, settings, 'tiling-enabled', 'Enable Scooch',
+            'When off, windows and system shortcuts are left alone');
         this._addSwitch(tiling, settings, 'tile-by-default',
             'Tile workspaces by default',
             'Each workspace can still be toggled on its own');
@@ -24,8 +26,15 @@ export default class ScoochPreferences extends ExtensionPreferences {
 
         const appearance = new Adw.PreferencesGroup({title: 'Appearance'});
         page.add(appearance);
+        this._addSwitch(appearance, settings, 'show-panel-indicator',
+            'Show the menu in the top bar', null);
         this._addSwitch(appearance, settings, 'active-hint',
-            'Highlight the active window', 'Border in the accent color');
+            'Highlight the active window', 'Border in the accent color of the theme');
+        this._addSwitch(appearance, settings, 'auto-corner-radius',
+            'Detect the corner radius',
+            'Measure the corners of each window');
+        this._addSpin(appearance, settings, 'window-corner-radius',
+            'Fixed corner radius, without detection', 0, 32);
         this._addSpin(appearance, settings, 'active-hint-width', 'Border width', 1, 10);
         this._addSwitch(appearance, settings, 'animations', 'Animate windows',
             'Also requires the system animations to be enabled');

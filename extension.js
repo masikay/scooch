@@ -12,6 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {TilingManager} from './lib/manager.js';
+import {PanelIndicator} from './lib/panelIndicator.js';
 import {TilingIndicator} from './lib/quickSettings.js';
 import {overrideSystemShortcuts, restoreSystemShortcuts} from './lib/shortcuts.js';
 
@@ -34,45 +35,77 @@ export default class ScoochExtension extends Extension {
             this._actions[`move-${direction}`] = () => this._manager.move(direction);
         }
 
-        this._indicator = new TilingIndicator(() => this._manager.toggleWorkspaceTiling());
-        this._manager = new TilingManager(this._settings, () => this._updateIndicator());
+        this._manager = new TilingManager(this._settings, () => this._updateIndicators());
         this._manager.enable();
-        this._updateIndicator();
 
+        this._quickToggle = new TilingIndicator(() => this._manager.toggleWorkspaceTiling());
+        this._panelIndicator = new PanelIndicator(this._settings, {
+            isWorkspaceTiled: () => this._manager.isActiveWorkspaceTiled(),
+            toggleWorkspace: () => this._manager.toggleWorkspaceTiling(),
+            openPreferences: () => this.openPreferences(),
+        });
+        Main.panel.addToStatusArea(this.uuid, this._panelIndicator);
+        Main.sessionMode.connectObject('updated', () => this._updateIndicators(), this);
+        this._updateIndicators();
+
+        this._keybindingsAdded = false;
+        this._updateKeybindings();
+        this._settings.connectObject(
+            'changed::override-system-shortcuts', () => this._updateShortcutOverrides(),
+            'changed::tiling-enabled', () => this._updateKeybindings(),
+            this);
+    }
+
+    disable() {
+        this._settings.disconnectObject(this);
+        Main.sessionMode.disconnectObject(this);
+        this._removeKeybindings();
+        restoreSystemShortcuts(this._settings);
+
+        this._panelIndicator.destroy();
+        this._panelIndicator = null;
+        this._quickToggle.destroy();
+        this._quickToggle = null;
+        this._manager.disable();
+        this._manager = null;
+        this._actions = null;
+        this._settings = null;
+    }
+
+    // While Scooch is turned off its shortcuts are released, so that the
+    // system ones work as usual.
+    _updateKeybindings() {
+        this._removeKeybindings();
         this._updateShortcutOverrides();
-        this._settings.connectObject('changed::override-system-shortcuts',
-            () => this._updateShortcutOverrides(), this);
+        if (!this._settings.get_boolean('tiling-enabled'))
+            return;
 
         for (const [name, action] of Object.entries(this._actions)) {
             Main.wm.addKeybinding(name, this._settings,
                 Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
                 Shell.ActionMode.NORMAL, action);
         }
+        this._keybindingsAdded = true;
     }
 
-    disable() {
-        for (const name of Object.keys(this._actions))
-            Main.wm.removeKeybinding(name);
-
-        this._settings.disconnectObject(this);
-        restoreSystemShortcuts(this._settings);
-
-        this._manager.disable();
-        this._manager = null;
-        this._indicator.destroy();
-        this._indicator = null;
-        this._actions = null;
-        this._settings = null;
+    _removeKeybindings() {
+        if (!this._keybindingsAdded)
+            return;
+        Object.keys(this._actions).forEach(name => Main.wm.removeKeybinding(name));
+        this._keybindingsAdded = false;
     }
 
     _updateShortcutOverrides() {
-        if (this._settings.get_boolean('override-system-shortcuts'))
+        if (this._settings.get_boolean('tiling-enabled') &&
+            this._settings.get_boolean('override-system-shortcuts'))
             overrideSystemShortcuts(this._settings, Object.keys(this._actions));
         else
             restoreSystemShortcuts(this._settings);
     }
 
-    _updateIndicator() {
-        this._indicator?.setTiled(this._manager.isActiveWorkspaceTiled());
+    _updateIndicators() {
+        this._quickToggle?.setTiled(this._manager.isActiveWorkspaceTiled());
+        this._quickToggle?.setVisible(!Main.sessionMode.isLocked);
+        this._panelIndicator?.sync();
     }
 }

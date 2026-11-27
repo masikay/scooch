@@ -16,11 +16,22 @@ Automatic tiling for GNOME Shell 51, modelled on the autotiling of COSMIC deskto
 - Tiling can be toggled per workspace (keyboard or Quick Settings).
 - Window stacks: several windows share one tile, with a tab bar. New windows
   join the focused stack, and windows can be dragged onto it.
-- Active window border in the system accent color.
+- Active window border in the accent color of the shell theme.
+- Top bar menu to turn Scooch on and off and to set gaps, border and more.
 - Animated geometry changes.
 - Keyboard resize mode, for tiled and floating windows.
 - Original position, size and maximized state are restored when a window stops
   being tiled: floating, tiling turned off, or extension disabled.
+
+## Top bar menu
+
+The grid icon opens a menu with the master switch, the tiling switch for the
+current workspace, sliders for the gaps, border width and corner radius, and the
+main options. With the master switch off, windows go back to their original
+geometry and the system shortcuts work as usual.
+
+The border follows the corners of each window: their radius is measured from the
+window contents. Turn "Detect corner radius" off to use a fixed radius instead.
 
 ## Shortcuts
 
