@@ -57,6 +57,7 @@ toggle only concern the primary monitor.
 | Super+S | Stack the focused window, or dissolve its stack |
 | Super+Arrows | Move focus (left and right also switch tabs) |
 | Super+Shift+Arrows | Move the window (reorders tabs, joins or leaves stacks) |
+| Super+Ctrl+Arrows | Resize, moving the window divider in the arrow direction |
 | Super+R / Super+Shift+R | Resize mode, growing or shrinking |
 | Super+drag | Move a window (GNOME default) |
 | Super+middle drag | Resize a window (GNOME default) |
@@ -65,8 +66,17 @@ While the extension is enabled, system shortcuts using the same keys (maximize,
 half tiling, move to monitor, rotation lock, Quick Settings) are removed, and
 restored when it is disabled. This can be turned off in the preferences.
 
+With Super+Ctrl+Arrows the effect depends on where the window is: for a window on
+the left, Right makes it bigger and Left smaller; for a window on the right it is
+the opposite. Up and Down work the same way. Floating windows follow the half of
+the screen they are in.
+
 In resize mode the arrows (or H J K L) pick the edge to move, Shift reverses the
 direction, R switches between grow and shrink, Escape or Enter leave the mode.
+
+Super+Shift+Arrows towards a side with no window gives the window that whole half
+of the screen: for example a window filling the top half can be sent to the left
+or right half. Pressed again, it moves on to the next monitor.
 
 To build a stack, press Super+S on a window, then drag other windows onto its
 tabs or its centre (or move them into it with Super+Shift+Arrows).
@@ -96,6 +106,7 @@ Logs: `journalctl -f -o cat /usr/bin/gnome-shell`.
 make test                    # unit tests for the layout tree
 tests/integration/run.sh     # scenarios in an isolated headless GNOME Shell
 SCOOCH_SCENARIO=monitors tests/integration/run.sh   # two monitors
+SCOOCH_SCENARIO=crossing tests/integration/run.sh   # moves between monitors
 ```
 
 ## Known limitations

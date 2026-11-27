@@ -18,7 +18,8 @@ import {TilingIndicator} from './lib/quickSettings.js';
 import {overrideSystemShortcuts, restoreSystemShortcuts} from './lib/shortcuts.js';
 
 const DIRECTIONS = ['left', 'right', 'up', 'down'];
-
+// These repeat while the keys are held.
+const RESIZE_NAMES = DIRECTIONS.map(direction => `resize-${direction}`);
 export default class ScoochExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
@@ -34,6 +35,7 @@ export default class ScoochExtension extends Extension {
         for (const direction of DIRECTIONS) {
             this._actions[`focus-${direction}`] = () => this._manager.focus(direction);
             this._actions[`move-${direction}`] = () => this._manager.move(direction);
+            this._actions[`resize-${direction}`] = () => this._manager.resizeTowards(direction);
         }
 
         // Application shortcuts, active even when tiling is turned off.
@@ -98,14 +100,16 @@ export default class ScoochExtension extends Extension {
         if (!this._settings.get_boolean('tiling-enabled'))
             return;
 
-        for (const [name, action] of Object.entries(this._actions))
-            this._addKeybinding(name, action, Shell.ActionMode.NORMAL);
+        for (const [name, action] of Object.entries(this._actions)) {
+            const flags = RESIZE_NAMES.includes(name)
+                ? Meta.KeyBindingFlags.NONE : Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
+            this._addKeybinding(name, action, Shell.ActionMode.NORMAL, flags);
+        }
         this._keybindingsAdded = true;
     }
 
-    _addKeybinding(name, action, modes) {
-        Main.wm.addKeybinding(name, this._settings,
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, modes, action);
+    _addKeybinding(name, action, modes, flags = Meta.KeyBindingFlags.IGNORE_AUTOREPEAT) {
+        Main.wm.addKeybinding(name, this._settings, flags, modes, action);
     }
 
     _removeKeybindings() {

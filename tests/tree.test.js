@@ -62,6 +62,10 @@ tree.layout(AREA);
 equal(tree.rectOf('a'), rect(0, 0, 500, 600), 'screen edges cannot be resized');
 
 tree = build('a', 'b', 'c');
+equal(['left', 'right', 'top', 'bottom'].map(edge => tree.hasDivider('b', edge)),
+    [true, false, false, true], 'movable edges');
+
+tree = build('a', 'b', 'c');
 equal([tree.findInDirection('a', 'right'), tree.findInDirection('c', 'up'),
     tree.findInDirection('c', 'left'), tree.findInDirection('a', 'left')],
 ['b', 'b', 'a', null], 'directional lookup');
@@ -93,6 +97,37 @@ equal(tree.rectOf('b'), rect(300, 0, 700, 600), 'minimum size is honoured');
 tree.remove('a');
 tree.remove('b');
 equal([tree.size, tree.root], [0, null], 'empty tree');
+
+// Moving where there is no window takes that half of the screen.
+const halves = () => {
+    const t = build('a', 'b');
+    t.toggleOrientation('a');
+    t.layout(AREA);
+    return t;
+};
+tree = halves();
+equal(tree.move('a', 'left'), true, 'top half can move left');
+tree.layout(AREA);
+equal(rects(tree, 'a', 'b'), [rect(0, 0, 500, 600), rect(500, 0, 500, 600)], 'left and right halves');
+equal(tree.move('a', 'left'), false, 'already there: left to the caller');
+
+tree = halves();
+tree.move('a', 'right');
+tree.layout(AREA);
+equal(rects(tree, 'a', 'b'), [rect(500, 0, 500, 600), rect(0, 0, 500, 600)], 'top half moved right');
+tree.move('a', 'up');
+tree.layout(AREA);
+equal(rects(tree, 'a', 'b'), [rect(0, 0, 1000, 300), rect(0, 300, 1000, 300)], 'and back up');
+
+tree = build('a', 'b', 'c');
+tree.move('c', 'down');
+tree.layout(AREA);
+equal(rects(tree, 'a', 'b', 'c'),
+    [rect(0, 0, 500, 300), rect(500, 0, 500, 300), rect(0, 300, 1000, 300)],
+    'a nested window can take the whole bottom half');
+
+tree = build('a');
+equal(tree.move('a', 'left'), false, 'a lone window has nowhere to go');
 
 // Stacks
 tree = build('a', 'b');

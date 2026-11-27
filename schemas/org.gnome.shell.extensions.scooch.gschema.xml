@@ -151,5 +151,21 @@
       <default>''</default>
       <summary>Desktop file ID of the terminal to open, empty for automatic</summary>
     </key>
+    <key name="resize-right" type="as">
+      <default>['&lt;Super&gt;&lt;Control&gt;Right']</default>
+      <summary>Resize the window, moving its divider right</summary>
+    </key>
+    <key name="resize-left" type="as">
+      <default>['&lt;Super&gt;&lt;Control&gt;Left']</default>
+      <summary>Resize the window, moving its divider left</summary>
+    </key>
+    <key name="resize-down" type="as">
+      <default>['&lt;Super&gt;&lt;Control&gt;Down']</default>
+      <summary>Resize the window, moving its divider down</summary>
+    </key>
+    <key name="resize-up" type="as">
+      <default>['&lt;Super&gt;&lt;Control&gt;Up']</default>
+      <summary>Resize the window, moving its divider up</summary>
+    </key>
   </schema>
 </schemalist>

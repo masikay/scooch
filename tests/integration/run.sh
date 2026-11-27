@@ -53,6 +53,9 @@ CONF
 # The monitors scenario needs a second screen.
 export SCOOCH_SECOND_MONITOR=""
 [ "$SCOOCH_SCENARIO" = monitors ] && SCOOCH_SECOND_MONITOR="--virtual-monitor 1024x768"
+# As tall as the first one: without the top bar there is more room on it, so
+# moving a full height window back needs a resize.
+[ "$SCOOCH_SCENARIO" = crossing ] && SCOOCH_SECOND_MONITOR="--virtual-monitor 1280x800"
 
 cat > "$tmp/session.sh" <<'SESSION'
 gnome-shell --headless --wayland --no-x11 --wayland-display scooch-test \

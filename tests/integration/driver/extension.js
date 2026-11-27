@@ -95,6 +95,103 @@ export default class Driver extends Extension {
         stream.close(null);
     }
 
+    // A window on a half of the screen can be moved to any other half.
+    async _halves(area, lookup) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const manager = () => lookup().stateObj._manager;
+        this._window('D').minimize();
+        await sleep(900);
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        if (this._rect('A')[1] === this._rect('B')[1]) {
+            manager().toggleOrientation();
+            await sleep(900);
+        }
+        const width = Math.round((area.width - 24) / 2);
+        const height = Math.round((area.height - 24) / 2);
+        const half = {
+            left: [area.x + 8, area.y + 8, width, area.height - 16],
+            right: [area.x + 16 + width, area.y + 8, area.width - 24 - width, area.height - 16],
+            up: [area.x + 8, area.y + 8, area.width - 16, height],
+            down: [area.x + 8, area.y + 16 + height, area.width - 16, area.height - 24 - height],
+        };
+        const keys = {
+            left: Clutter.KEY_Left, right: Clutter.KEY_Right, up: Clutter.KEY_Up, down: Clutter.KEY_Down,
+        };
+        const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 1);
+        for (const direction of ['left', 'right', 'up', 'left', 'down', 'right']) {
+            await this._press(Clutter.KEY_Super_L, Clutter.KEY_Shift_L, keys[direction]);
+            // Between opposite halves the two windows simply swap.
+            this._check(near(this._rect('A'), half[direction]),
+                `Super+Shift+${direction} gives the ${direction} half`, this._dump('A', 'B'));
+        }
+        this._check(!same(this._rect('A'), this._rect('B')), 'the other window keeps the rest');
+        this._window('D').unminimize();
+        await sleep(1200);
+    }
+
+    // Super+Ctrl+Arrows resize without entering a mode.
+    async _directResize(area, lookup) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const manager = () => lookup().stateObj._manager;
+        const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'});
+        const accelerators = wm.get_strv('switch-to-workspace-right');
+        this._check(same(accelerators, wm.get_default_value('switch-to-workspace-right').deepUnpack()),
+            'workspace shortcuts are left alone', `${accelerators}`);
+
+        const titles = ['A', 'B', 'D'];
+        const press = key => this._press(Clutter.KEY_Super_L, Clutter.KEY_Control_L, key);
+        const near = (a, b) => Math.abs(a - b) <= 2;
+        const focus = async t => {
+            this._window(t).activate(global.get_current_time());
+            await sleep(900);
+        };
+        // `index` is 0 for horizontal and 1 for vertical.
+        const check = async (index, forward, backward) => {
+            const full = index === 0 ? area.width : area.height;
+            const end = index === 0 ? area.x + area.width : area.y + area.height;
+            for (const title of titles) {
+                const rect = this._rect(title);
+                if (rect[index + 2] >= full - 20)
+                    continue;
+                // A window touching the far end of the screen is on that side.
+                const atEnd = rect[index] + rect[index + 2] > end - 20;
+                const [grow, shrink] = atEnd ? [backward, forward] : [forward, backward];
+                await focus(title);
+                await press(grow[0]);
+                const grown = this._rect(title)[index + 2];
+                await press(shrink[0]);
+                this._check(near(grown, rect[index + 2] + 40) &&
+                    near(this._rect(title)[index + 2], rect[index + 2]),
+                `${title} on the ${atEnd ? 'far' : 'near'} side: ${grow[1]} grows, ${shrink[1]} shrinks`,
+                `${rect[index + 2]} -> ${grown} -> ${this._rect(title)[index + 2]}`);
+            }
+        };
+        await check(0, [Clutter.KEY_Right, 'Right'], [Clutter.KEY_Left, 'Left']);
+        await check(1, [Clutter.KEY_Down, 'Down'], [Clutter.KEY_Up, 'Up']);
+
+        await focus('A');
+        manager().toggleFloating();
+        await sleep(1200);
+        const place = async x => {
+            this._window('A').move_resize_frame(true, x, area.y + 20, 400, 300);
+            await sleep(900);
+        };
+        await place(area.x + 20);
+        await press(Clutter.KEY_Right);
+        this._check(same(this._rect('A'), [area.x + 20, area.y + 20, 440, 300]),
+            'floating on the left: Right grows', `${this._rect('A')}`);
+        await place(area.x + area.width - 420);
+        await press(Clutter.KEY_Left);
+        this._check(same(this._rect('A'), [area.x + area.width - 460, area.y + 20, 440, 300]),
+            'floating on the right: Left grows', `${this._rect('A')}`);
+        await press(Clutter.KEY_Right);
+        this._check(this._rect('A')[2] === 400, 'floating on the right: Right shrinks',
+            `${this._rect('A')}`);
+        manager().toggleFloating();
+        await sleep(1200);
+    }
+
     async _launchers(lookup) {
         const settings = lookup().stateObj.getSettings();
         const wasStarted = name =>
@@ -461,6 +558,113 @@ export default class Driver extends Extension {
         await sleep(300);
     }
 
+    // Moving windows from a tiled monitor to one with tiling turned off.
+    async _crossing() {
+        const lookup = () => Main.extensionManager.lookup('scooch@astolfisullaluna.it');
+        const manager = () => lookup().stateObj._manager;
+        const primary = global.display.get_primary_monitor();
+        const secondary = 1 - primary;
+        const seat = global.stage.context.get_backend().get_default_seat();
+        this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const area = m => global.workspace_manager.get_active_workspace().get_work_area_for_monitor(m);
+        const monitor = t => this._window(t).get_monitor();
+        const focus = async t => {
+            this._window(t).activate(global.get_current_time());
+            await sleep(900);
+        };
+        const right = () => this._press(Clutter.KEY_Super_L, Clutter.KEY_Shift_L, Clutter.KEY_Right);
+        const dump = () => `${this._dump('A', 'B', 'C')} monitors ${['A', 'B', 'C'].map(monitor)}`;
+
+        Main.extensionManager.enableExtension('scooch@astolfisullaluna.it');
+        await sleep(1500);
+        manager().toggleMonitorTiling(secondary);
+        // Two windows side by side on top, one across the bottom half.
+        await this._open('A');
+        await this._open('B');
+        manager().toggleOrientation();
+        await sleep(900);
+        await focus('A');
+        await this._open('C');
+        this._log(`INFO layout ${dump()}`);
+        const [left, other] = this._rect('A')[0] < this._rect('C')[0] ? ['A', 'C'] : ['C', 'A'];
+
+        await focus(left);
+        const before = this._rect(left);
+        await right();
+        this._check(this._rect(left)[0] > before[0] && monitor(left) === primary,
+            'top left window swaps with the one on its right', dump());
+
+        await right();
+        const pane = area(primary);
+        this._log(`INFO second press ${dump()}`);
+        // Newer versions first give it the whole right half.
+        if (monitor(left) === primary && this._rect(left)[3] === pane.height - 16)
+            await right();
+        this._check(monitor(left) === secondary, 'then it moves to the other monitor', dump());
+        const r = this._rect(left);
+        const second = area(secondary);
+        this._check(r[0] >= second.x && r[0] + r[2] <= second.x + second.width,
+            'and it stays there, inside the screen', `${dump()} area ${second.x} ${second.width}`);
+        this._check(this._fills(area(primary), other, 'B'), 'the others fill the first monitor', dump());
+
+        // And back: tiled again as soon as it is on the first monitor.
+        await focus(left);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_Shift_L, Clutter.KEY_Left);
+        this._check(monitor(left) === primary && this._fills(area(primary), left, other, 'B'),
+            'moving it back tiles it again', dump());
+
+        // Both ways with the second monitor tiled, with and without windows there.
+        const left_ = () => this._press(Clutter.KEY_Super_L, Clutter.KEY_Shift_L, Clutter.KEY_Left);
+        manager().toggleMonitorTiling(secondary);
+        await sleep(900);
+        for (const others of [[], ['D'], ['E']]) {
+            for (const title of others) {
+                await this._open(title);
+                this._window(title).move_to_monitor(secondary);
+                await sleep(1500);
+            }
+            const count = global.get_window_actors().map(a => a.meta_window)
+                .filter(w => w.get_monitor() === secondary).length;
+            await focus(left);
+            for (let i = 0; i < 4 && monitor(left) === primary; i++)
+                await right();
+            this._check(monitor(left) === secondary, `tiled, ${count} there: sent to the second monitor`, dump());
+            const trail = [];
+            for (let i = 0; i < 4 && monitor(left) === secondary; i++) {
+                await left_();
+                trail.push(`${monitor(left)}:${this._rect(left)} focus=${global.display.focus_window?.get_title()}`);
+            }
+            await sleep(600);
+            this._check(monitor(left) === primary, `tiled, ${count} there: and back again`, trail.join(' | '));
+        }
+
+        // Dragging with the mouse, both ways.
+        this._pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        const centre = t => {
+            const [x, y, w, h] = this._rect(t);
+            return [x + w / 2, y + h / 2];
+        };
+        await focus(left);
+        for (let i = 0; i < 4 && monitor(left) === primary; i++)
+            await right();
+        const home = area(primary);
+        await this._drag(centre(left), [home.x + 40, home.y + home.height / 4], Clutter.BUTTON_PRIMARY);
+        await sleep(600);
+        this._check(monitor(left) === primary && this._rect(left)[0] < home.x + home.width / 2,
+            'dragged back from the second monitor', dump());
+        const away = area(secondary);
+        await this._drag(centre(left), [away.x + away.width / 2, away.y + away.height / 2],
+            Clutter.BUTTON_PRIMARY);
+        await sleep(600);
+        this._check(monitor(left) === secondary, 'dragged to the second monitor', dump());
+
+        // The same with the whole monitor, by the mouse or GNOME itself.
+        this._window(other).move_to_monitor(secondary);
+        await sleep(1500);
+        this._check(monitor(other) === secondary, 'a window moved by other means stays too', dump());
+        this._procs.forEach(p => p.force_exit());
+    }
+
     // A secondary monitor that does not switch workspaces.
     async _monitors() {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -590,6 +794,10 @@ export default class Driver extends Extension {
         await sleep(2000);
         Main.overview.hide();
         await sleep(1000);
+        if (GLib.getenv('SCOOCH_SCENARIO') === 'crossing') {
+            await this._crossing();
+            return;
+        }
         if (GLib.getenv('SCOOCH_SCENARIO') === 'monitors') {
             await this._monitors();
             return;
@@ -765,6 +973,8 @@ export default class Driver extends Extension {
         await this._panel(area, manager, lookup);
         await this._corners(manager);
         await this._launchers(lookup);
+        await this._directResize(area, lookup);
+        await this._halves(area, lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});
         await sleep(4000);
