@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.scooch" path="/org/gnome/shell/extensions/scooch/">
+    <key name="tile-by-default" type="b">
+      <default>true</default>
+      <summary>Tile workspaces by default</summary>
+    </key>
+    <key name="float-above" type="b">
+      <default>true</default>
+      <summary>Keep floating windows above tiled ones</summary>
+    </key>
+    <key name="override-system-shortcuts" type="b">
+      <default>true</default>
+      <summary>Free conflicting system shortcuts while enabled</summary>
+    </key>
+    <key name="inner-gap" type="i">
+      <range min="0" max="64"/>
+      <default>8</default>
+      <summary>Gap between windows in pixels</summary>
+    </key>
+    <key name="outer-gap" type="i">
+      <range min="0" max="64"/>
+      <default>8</default>
+      <summary>Gap around the work area in pixels</summary>
+    </key>
+    <key name="floating-wm-classes" type="as">
+      <default>[]</default>
+      <summary>Window classes that are never tiled</summary>
+    </key>
+    <key name="shortcut-backup" type="s">
+      <default>''</default>
+      <summary>Internal: original values of the overridden system shortcuts</summary>
+    </key>
+    <key name="toggle-tiling" type="as">
+      <default>['&lt;Super&gt;y']</default>
+      <summary>Toggle tiling on the active workspace</summary>
+    </key>
+    <key name="toggle-floating" type="as">
+      <default>['&lt;Super&gt;g']</default>
+      <summary>Toggle floating for the focused window</summary>
+    </key>
+    <key name="toggle-orientation" type="as">
+      <default>['&lt;Super&gt;o']</default>
+      <summary>Toggle the split orientation</summary>
+    </key>
+    <key name="focus-left" type="as">
+      <default>['&lt;Super&gt;Left']</default>
+      <summary>Focus the window left</summary>
+    </key>
+    <key name="move-left" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;Left']</default>
+      <summary>Move the window left</summary>
+    </key>
+    <key name="focus-right" type="as">
+      <default>['&lt;Super&gt;Right']</default>
+      <summary>Focus the window right</summary>
+    </key>
+    <key name="move-right" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;Right']</default>
+      <summary>Move the window right</summary>
+    </key>
+    <key name="focus-up" type="as">
+      <default>['&lt;Super&gt;Up']</default>
+      <summary>Focus the window up</summary>
+    </key>
+    <key name="move-up" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;Up']</default>
+      <summary>Move the window up</summary>
+    </key>
+    <key name="focus-down" type="as">
+      <default>['&lt;Super&gt;Down']</default>
+      <summary>Focus the window down</summary>
+    </key>
+    <key name="move-down" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;Down']</default>
+      <summary>Move the window down</summary>
+    </key>
+    <key name="active-hint" type="b">
+      <default>true</default>
+      <summary>Draw a border around the active window</summary>
+    </key>
+    <key name="active-hint-width" type="i">
+      <range min="1" max="10"/>
+      <default>3</default>
+      <summary>Width of the active window border</summary>
+    </key>
+    <key name="animations" type="b">
+      <default>true</default>
+      <summary>Animate geometry changes</summary>
+    </key>
+    <key name="animation-duration" type="i">
+      <range min="50" max="1000"/>
+      <default>200</default>
+      <summary>Animation duration in milliseconds</summary>
+    </key>
+    <key name="resize-step" type="i">
+      <range min="5" max="200"/>
+      <default>40</default>
+      <summary>Pixels per step in keyboard resize mode</summary>
+    </key>
+    <key name="toggle-stack" type="as">
+      <default>['&lt;Super&gt;s']</default>
+      <summary>Stack or unstack windows</summary>
+    </key>
+    <key name="resize-grow" type="as">
+      <default>['&lt;Super&gt;r']</default>
+      <summary>Enter resize mode, growing the window</summary>
+    </key>
+    <key name="resize-shrink" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
+      <summary>Enter resize mode, shrinking the window</summary>
+    </key>
+  </schema>
+</schemalist>

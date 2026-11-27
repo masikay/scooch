@@ -1,0 +1,8 @@
+{
+  "uuid": "scooch@astolfisullaluna.it",
+  "name": "Scooch",
+  "description": "Automatic tiling modelled on COSMIC desktop. Windows scooch over to make room.",
+  "shell-version": ["51"],
+  "session-modes": ["user", "unlock-dialog"],
+  "settings-schema": "org.gnome.shell.extensions.scooch"
+}

@@ -1,0 +1,56 @@
+/* Drop target shown while dragging a tiled window. */
+.scooch-preview {
+    background-color: rgba(53, 132, 228, 0.25);
+    border: 2px solid rgba(53, 132, 228, 0.9);
+    border-radius: 12px;
+}
+
+/* Border around the focused window. */
+.scooch-active-hint {
+    border-color: -st-accent-color;
+    border-style: solid;
+    border-radius: 15px;
+}
+
+/* Tabs of a window stack. */
+.scooch-tab-bar {
+    background-color: #222226;
+    border-radius: 12px 12px 0 0;
+    padding: 3px;
+    spacing: 3px;
+}
+
+.scooch-tab-backdrop {
+    background-color: #222226;
+}
+
+.scooch-tab {
+    border-radius: 9px;
+    color: #c0bfbc;
+}
+
+.scooch-tab:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.scooch-tab:checked {
+    background-color: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+
+.scooch-tab-button {
+    padding: 0 8px;
+}
+
+.scooch-tab-content {
+    spacing: 6px;
+}
+
+.scooch-tab-close {
+    padding: 0 6px;
+}
+
+/* Instructions shown in keyboard resize mode. */
+.scooch-resize-label {
+    padding: 12px 18px;
+}

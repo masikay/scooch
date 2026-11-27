@@ -1,0 +1,75 @@
+# Scooch
+
+*Windows scooch over to make room.*
+
+Automatic tiling for GNOME Shell 51, modelled on the autotiling of COSMIC desktop.
+
+## Features
+
+- New windows split the focused window along its longer axis (binary tree layout,
+  one per workspace and monitor).
+- Closing or minimizing a window gives its space to its neighbour.
+- Drag a tiled window onto the centre of another to swap them, or near an edge
+  to split it. A preview shows the result.
+- Resizing with the mouse moves the dividers.
+- Any window can be made floating. Dialogs and non resizable windows always float.
+- Tiling can be toggled per workspace (keyboard or Quick Settings).
+- Window stacks: several windows share one tile, with a tab bar. New windows
+  join the focused stack, and windows can be dragged onto it.
+- Active window border in the system accent color.
+- Animated geometry changes.
+- Keyboard resize mode, for tiled and floating windows.
+- Original position, size and maximized state are restored when a window stops
+  being tiled: floating, tiling turned off, or extension disabled.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Super+Y | Toggle tiling on the workspace |
+| Super+G | Toggle floating for the focused window |
+| Super+O | Toggle split orientation |
+| Super+S | Stack the focused window, or dissolve its stack |
+| Super+Arrows | Move focus (left and right also switch tabs) |
+| Super+Shift+Arrows | Move the window (reorders tabs, joins or leaves stacks) |
+| Super+R / Super+Shift+R | Resize mode, growing or shrinking |
+| Super+drag | Move a window (GNOME default) |
+| Super+middle drag | Resize a window (GNOME default) |
+
+While the extension is enabled, system shortcuts using the same keys (maximize,
+half tiling, move to monitor, rotation lock, Quick Settings) are removed, and
+restored when it is disabled. This can be turned off in the preferences.
+
+In resize mode the arrows (or H J K L) pick the edge to move, Shift reverses the
+direction, R switches between grow and shrink, Escape or Enter leave the mode.
+
+To build a stack, press Super+S on a window, then drag other windows onto its
+tabs or its centre (or move them into it with Super+Shift+Arrows).
+
+## Install
+
+Disable other tiling extensions first (for example Tiling Shell).
+
+```sh
+make install
+# Log out and back in (required on Wayland), then:
+gnome-extensions enable scooch@astolfisullaluna.it
+```
+
+Preferences: `gnome-extensions prefs scooch@astolfisullaluna.it`.
+
+Logs: `journalctl -f -o cat /usr/bin/gnome-shell`.
+
+## Development
+
+```sh
+make test                    # unit tests for the layout tree
+tests/integration/run.sh     # scenarios in an isolated headless GNOME Shell
+```
+
+## Known limitations
+
+- Saved geometry and per workspace choices last for the current session only.
+- A window that is fullscreen while the extension is disabled is not restored.
+- Tabs cannot be dragged with the mouse; drag the window itself or use the keys.
+- Stacks are dissolved when tiling is turned off.
