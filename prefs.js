@@ -55,6 +55,10 @@ export default class ScoochPreferences extends ExtensionPreferences {
         });
         exceptions.add(entry);
 
+        const apps = new Adw.PreferencesGroup({title: 'Applications'});
+        page.add(apps);
+        this._addTerminalRow(apps, settings);
+
         const shortcuts = new Adw.PreferencesGroup({title: 'Keyboard shortcuts'});
         page.add(shortcuts);
         this._addSwitch(shortcuts, settings, 'override-system-shortcuts',
@@ -62,6 +66,9 @@ export default class ScoochPreferences extends ExtensionPreferences {
             'The system shortcuts are restored when the extension is disabled');
 
         for (const [key, title] of [
+            ['launch-terminal', 'Open the terminal'],
+            ['launch-browser', 'Open the web browser'],
+            ['launch-files', 'Open the file manager'],
             ['toggle-tiling', 'Toggle tiling on the workspace'],
             ['toggle-floating', 'Toggle floating for the window'],
             ['toggle-orientation', 'Toggle split orientation'],
@@ -85,6 +92,20 @@ export default class ScoochPreferences extends ExtensionPreferences {
             }));
             shortcuts.add(row);
         }
+    }
+
+    _addTerminalRow(group, settings) {
+        const terminals = Gio.AppInfo.get_all()
+            .filter(app => app.get_categories?.()?.split(';').includes('TerminalEmulator'));
+        const ids = ['', ...terminals.map(app => app.get_id())];
+        const row = new Adw.ComboRow({
+            title: 'Terminal',
+            model: Gtk.StringList.new(['Automatic', ...terminals.map(app => app.get_name())]),
+        });
+        row.selected = Math.max(ids.indexOf(settings.get_string('terminal-app')), 0);
+        row.connect('notify::selected',
+            () => settings.set_string('terminal-app', ids[row.selected]));
+        group.add(row);
     }
 
     _addSwitch(group, settings, key, title, subtitle) {

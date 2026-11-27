@@ -10,6 +10,7 @@ export HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data"
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
 export GSETTINGS_BACKEND=keyfile
 export SCOOCH_SHOTS="${SCOOCH_SHOTS:-$tmp}"
+export SCOOCH_SCENARIO="${SCOOCH_SCENARIO:-main}"
 export SCOOCH_LOG="$tmp/result.log" SCOOCH_WINDOW="$repo/tests/integration/window.js"
 unset WAYLAND_DISPLAY DISPLAY
 mkdir -p "$HOME" "$XDG_CONFIG_HOME/glib-2.0/settings" "$XDG_RUNTIME_DIR"
@@ -23,19 +24,39 @@ cp -r "$repo/metadata.json" "$repo/extension.js" "$repo/prefs.js" "$repo/stylesh
 glib-compile-schemas "$ext/scooch@astolfisullaluna.it/schemas"
 cp -r "$repo/tests/integration/driver" "$ext/driver@scooch.test"
 
+# Stand-in default applications, they only record that they were started.
+export SCOOCH_STARTED="$tmp/started"
+mkdir -p "$XDG_DATA_HOME/applications" "$SCOOCH_STARTED"
+for app in terminal browser files; do
+    printf '[Desktop Entry]\nType=Application\nName=Test %s\nExec=touch %s\n' \
+        "$app" "$SCOOCH_STARTED/$app" > "$XDG_DATA_HOME/applications/scooch-test-$app.desktop"
+done
+cat > "$XDG_CONFIG_HOME/mimeapps.list" <<CONF
+[Default Applications]
+x-scheme-handler/https=scooch-test-browser.desktop
+inode/directory=scooch-test-files.desktop
+CONF
+
 cat > "$XDG_CONFIG_HOME/glib-2.0/settings/keyfile" <<CONF
 [org/gnome/shell]
 enabled-extensions=['driver@scooch.test']
 welcome-dialog-last-shown-version='999'
+
+[org/gnome/mutter]
+workspaces-only-on-primary=true
 
 [org/gnome/desktop/interface]
 enable-animations=true
 enable-hot-corners=false
 CONF
 
+# The monitors scenario needs a second screen.
+export SCOOCH_SECOND_MONITOR=""
+[ "$SCOOCH_SCENARIO" = monitors ] && SCOOCH_SECOND_MONITOR="--virtual-monitor 1024x768"
+
 cat > "$tmp/session.sh" <<'SESSION'
 gnome-shell --headless --wayland --no-x11 --wayland-display scooch-test \
-    --virtual-monitor 1280x800 --force-animations > "$XDG_CACHE_HOME.shell.log" 2>&1 &
+    --virtual-monitor 1280x800 $SCOOCH_SECOND_MONITOR --force-animations > "$XDG_CACHE_HOME.shell.log" 2>&1 &
 shell=$!
 export WAYLAND_DISPLAY=scooch-test
 i=0

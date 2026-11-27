@@ -11,6 +11,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
+import {openBrowser, openFileManager, openTerminal} from './lib/launchers.js';
 import {TilingManager} from './lib/manager.js';
 import {PanelIndicator} from './lib/panelIndicator.js';
 import {TilingIndicator} from './lib/quickSettings.js';
@@ -23,7 +24,7 @@ export default class ScoochExtension extends Extension {
         this._settings = this.getSettings();
 
         this._actions = {
-            'toggle-tiling': () => this._manager.toggleWorkspaceTiling(),
+            'toggle-tiling': () => this._manager.toggleTiling(),
             'toggle-floating': () => this._manager.toggleFloating(),
             'toggle-orientation': () => this._manager.toggleOrientation(),
             'toggle-stack': () => this._manager.toggleStack(),
@@ -35,6 +36,13 @@ export default class ScoochExtension extends Extension {
             this._actions[`move-${direction}`] = () => this._manager.move(direction);
         }
 
+        // Application shortcuts, active even when tiling is turned off.
+        this._launchers = {
+            'launch-terminal': () => openTerminal(this._settings),
+            'launch-browser': () => openBrowser(),
+            'launch-files': () => openFileManager(),
+        };
+
         this._manager = new TilingManager(this._settings, () => this._updateIndicators());
         this._manager.enable();
 
@@ -42,14 +50,21 @@ export default class ScoochExtension extends Extension {
         this._panelIndicator = new PanelIndicator(this._settings, {
             isWorkspaceTiled: () => this._manager.isActiveWorkspaceTiled(),
             toggleWorkspace: () => this._manager.toggleWorkspaceTiling(),
+            independentMonitors: () => this._manager.independentMonitors(),
+            isMonitorTiled: monitor => this._manager.isMonitorTiled(monitor),
+            toggleMonitor: monitor => this._manager.toggleMonitorTiling(monitor),
             openPreferences: () => this.openPreferences(),
         });
         Main.panel.addToStatusArea(this.uuid, this._panelIndicator);
         Main.sessionMode.connectObject('updated', () => this._updateIndicators(), this);
+        Main.layoutManager.connectObject(
+            'monitors-changed', () => this._updateIndicators(), this);
         this._updateIndicators();
 
         this._keybindingsAdded = false;
         this._updateKeybindings();
+        for (const [name, action] of Object.entries(this._launchers))
+            this._addKeybinding(name, action, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
         this._settings.connectObject(
             'changed::override-system-shortcuts', () => this._updateShortcutOverrides(),
             'changed::tiling-enabled', () => this._updateKeybindings(),
@@ -59,7 +74,10 @@ export default class ScoochExtension extends Extension {
     disable() {
         this._settings.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
         this._removeKeybindings();
+        Object.keys(this._launchers).forEach(name => Main.wm.removeKeybinding(name));
+        this._launchers = null;
         restoreSystemShortcuts(this._settings);
 
         this._panelIndicator.destroy();
@@ -80,12 +98,14 @@ export default class ScoochExtension extends Extension {
         if (!this._settings.get_boolean('tiling-enabled'))
             return;
 
-        for (const [name, action] of Object.entries(this._actions)) {
-            Main.wm.addKeybinding(name, this._settings,
-                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-                Shell.ActionMode.NORMAL, action);
-        }
+        for (const [name, action] of Object.entries(this._actions))
+            this._addKeybinding(name, action, Shell.ActionMode.NORMAL);
         this._keybindingsAdded = true;
+    }
+
+    _addKeybinding(name, action, modes) {
+        Main.wm.addKeybinding(name, this._settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT, modes, action);
     }
 
     _removeKeybindings() {
@@ -98,7 +118,8 @@ export default class ScoochExtension extends Extension {
     _updateShortcutOverrides() {
         if (this._settings.get_boolean('tiling-enabled') &&
             this._settings.get_boolean('override-system-shortcuts'))
-            overrideSystemShortcuts(this._settings, Object.keys(this._actions));
+            overrideSystemShortcuts(this._settings,
+                [...Object.keys(this._actions), ...Object.keys(this._launchers)]);
         else
             restoreSystemShortcuts(this._settings);
     }

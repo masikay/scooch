@@ -33,11 +33,25 @@ geometry and the system shortcuts work as usual.
 The border follows the corners of each window: their radius is measured from the
 window contents. Turn "Detect corner radius" off to use a fixed radius instead.
 
+All switches are remembered between sessions, including "Tile this workspace"
+(by workspace position) and the secondary monitor one (by connector name).
+
+## Multiple monitors
+
+With the GNOME setting "workspaces on the primary display only", the other
+monitors do not switch workspaces, so they have a tiling switch of their own,
+on by default. Super+Y acts on the monitor of the focused window, and the top
+bar menu has a switch for it. "Tile this workspace" and the Quick Settings
+toggle only concern the primary monitor.
+
 ## Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| Super+Y | Toggle tiling on the workspace |
+| Super+Enter | Open the terminal |
+| Super+B | Open the default web browser |
+| Super+F | Open the default file manager |
+| Super+Y | Toggle tiling on the workspace (or on the secondary monitor) |
 | Super+G | Toggle floating for the focused window |
 | Super+O | Toggle split orientation |
 | Super+S | Stack the focused window, or dissolve its stack |
@@ -56,6 +70,11 @@ direction, R switches between grow and shrink, Escape or Enter leave the mode.
 
 To build a stack, press Super+S on a window, then drag other windows onto its
 tabs or its centre (or move them into it with Super+Shift+Arrows).
+
+The application shortcuts also work while tiling is turned off. GNOME has no
+default terminal setting: "Automatic" uses `xdg-terminal-exec` when installed,
+otherwise Ptyxis, GNOME Console or GNOME Terminal. Another one can be chosen in
+the preferences.
 
 ## Install
 
@@ -76,11 +95,12 @@ Logs: `journalctl -f -o cat /usr/bin/gnome-shell`.
 ```sh
 make test                    # unit tests for the layout tree
 tests/integration/run.sh     # scenarios in an isolated headless GNOME Shell
+SCOOCH_SCENARIO=monitors tests/integration/run.sh   # two monitors
 ```
 
 ## Known limitations
 
-- Saved geometry and per workspace choices last for the current session only.
+- Saved geometry and per window floating last for the current session only.
 - A window that is fullscreen while the extension is disabled is not restored.
 - Tabs cannot be dragged with the mouse; drag the window itself or use the keys.
 - Stacks are dissolved when tiling is turned off.

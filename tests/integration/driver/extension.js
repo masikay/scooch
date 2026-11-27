@@ -95,6 +95,32 @@ export default class Driver extends Extension {
         stream.close(null);
     }
 
+    async _launchers(lookup) {
+        const settings = lookup().stateObj.getSettings();
+        const wasStarted = name =>
+            GLib.file_test(`${GLib.getenv('SCOOCH_STARTED')}/${name}`, GLib.FileTest.EXISTS);
+        const forget = name => GLib.unlink(`${GLib.getenv('SCOOCH_STARTED')}/${name}`);
+        settings.set_string('terminal-app', 'scooch-test-terminal.desktop');
+
+        for (const [name, key, label] of [
+            ['terminal', Clutter.KEY_Return, 'Super+Enter'],
+            ['browser', Clutter.KEY_b, 'Super+B'],
+            ['files', Clutter.KEY_f, 'Super+F'],
+        ]) {
+            await this._press(Clutter.KEY_Super_L, key);
+            this._check(wasStarted(name), `${label} opens the ${name}`);
+            forget(name);
+        }
+
+        settings.set_boolean('tiling-enabled', false);
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_b);
+        this._check(wasStarted('browser'), 'application shortcuts work with tiling off');
+        settings.set_boolean('tiling-enabled', true);
+        settings.reset('terminal-app');
+        await sleep(900);
+    }
+
     // The border must follow the corners each application draws.
     async _corners(manager) {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -435,11 +461,139 @@ export default class Driver extends Extension {
         await sleep(300);
     }
 
+    // A secondary monitor that does not switch workspaces.
+    async _monitors() {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const lookup = () => Main.extensionManager.lookup('scooch@astolfisullaluna.it');
+        const manager = () => lookup().stateObj._manager;
+        const primary = global.display.get_primary_monitor();
+        const secondary = 1 - primary;
+        const workspaces = global.workspace_manager;
+        const area = monitor => workspaces.get_active_workspace().get_work_area_for_monitor(monitor);
+        const focus = async t => {
+            this._window(t).activate(global.get_current_time());
+            await sleep(900);
+        };
+
+        const seat = global.stage.context.get_backend().get_default_seat();
+        this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const toggle = () => this._press(Clutter.KEY_Super_L, Clutter.KEY_y);
+
+        for (const title of ['B', 'C']) {
+            await this._open(title);
+            this._window(title).move_to_monitor(secondary);
+            await sleep(500);
+        }
+        await this._open('A');
+        this._window('A').move_to_monitor(primary);
+        await sleep(500);
+        const original = {B: this._rect('B'), C: this._rect('C')};
+
+        Main.extensionManager.enableExtension('scooch@astolfisullaluna.it');
+        await sleep(1800);
+        const full = t => this._rect(t)[2] === area(this._window(t).get_monitor()).width - 16;
+        const secondaryTiled = () => this._fills(area(secondary), 'B', 'C');
+        const dump = () => `${this._dump('A', 'B', 'C')} was ${JSON.stringify(original)}`;
+        this._check(this._window('B').is_on_all_workspaces() && secondaryTiled() && full('A'),
+            'both monitors are tiled', dump());
+
+        await focus('B');
+        await toggle();
+        this._check(same(this._rect('B'), original.B) && same(this._rect('C'), original.C) &&
+            full('A') && manager().isActiveWorkspaceTiled(),
+        'Super+Y on the secondary monitor only turns that one off', dump());
+
+        workspaces.append_new_workspace(false, global.get_current_time());
+        workspaces.get_workspace_by_index(1).activate(global.get_current_time());
+        await sleep(900);
+        await this._open('D');
+        this._check(!secondaryTiled() && full('D'),
+            'secondary stays off on another workspace', `${dump()} ${this._dump('D')}`);
+
+        await focus('B');
+        await toggle();
+        this._check(secondaryTiled(), 'Super+Y turns the secondary on again', dump());
+
+        await focus('D');
+        await toggle();
+        this._check(!manager().isActiveWorkspaceTiled() && !full('D') && secondaryTiled(),
+            'turning a workspace off leaves the secondary tiled', `${dump()} ${this._dump('D')}`);
+
+        workspaces.get_workspace_by_index(0).activate(global.get_current_time());
+        await sleep(900);
+        this._check(secondaryTiled() && full('A') && manager().isActiveWorkspaceTiled(),
+            'switching workspace keeps both as they were', dump());
+
+        const indicator = lookup().stateObj._panelIndicator;
+        const item = indicator._monitorItems.get(secondary);
+        this._check(item?.label.text === 'Tile secondary monitor' && item.state,
+            'menu has a switch for the secondary monitor');
+        item.toggle();
+        await sleep(1200);
+        this._check(!item.state && same(this._rect('B'), original.B) && full('A'),
+            'menu switch turns the secondary off', dump());
+        item.toggle();
+        await sleep(1200);
+        this._check(item.state && secondaryTiled(), 'menu switch turns it on', dump());
+
+        // Switches survive disabling, like they survive a new session.
+        const settings = lookup().stateObj.getSettings();
+        const restart = async () => {
+            Main.extensionManager.disableExtension('scooch@astolfisullaluna.it');
+            await sleep(1200);
+            Main.extensionManager.enableExtension('scooch@astolfisullaluna.it');
+            await sleep(1800);
+        };
+        item.toggle();
+        await sleep(900);
+        await focus('A');
+        await toggle();
+        await restart();
+        this._check(!manager().isActiveWorkspaceTiled() && !manager().isMonitorTiled(secondary) &&
+            same(this._rect('B'), original.B) && !full('A'),
+        'workspace and monitor switches are remembered', dump());
+        this._log(`INFO stored ${settings.get_value('workspace-tiling').print(false)} ` +
+            `${settings.get_value('monitor-tiling').print(false)}`);
+        await toggle();
+        manager().toggleMonitorTiling(secondary);
+        await restart();
+        this._check(manager().isActiveWorkspaceTiled() && secondaryTiled() && full('A'),
+            'switching back on is remembered too', dump());
+
+        // Removing a workspace in the middle moves the later choices down.
+        settings.set_value('workspace-tiling', new GLib.Variant('a{sb}', {2: false}));
+        await sleep(600);
+        await this._open('E');
+        this._window('E').change_workspace_by_index(2, true);
+        await sleep(900);
+        this._window('D').delete(global.get_current_time());
+        await sleep(2000);
+        const stored = settings.get_value('workspace-tiling').deepUnpack();
+        this._check(this._window('E').get_workspace().index() === 1 && same(stored, {1: false}),
+            'choices follow their workspace',
+            `${this._window('E').get_workspace().index()} ${JSON.stringify(stored)}`);
+        this._window('E').delete(global.get_current_time());
+        await sleep(2000);
+        this._check(same(settings.get_value('workspace-tiling').deepUnpack(), {1: false}),
+            'choices stay when the last workspace is removed',
+            settings.get_value('workspace-tiling').print(false));
+
+        Main.extensionManager.disableExtension('scooch@astolfisullaluna.it');
+        await sleep(1500);
+        this._check(same(this._rect('B'), original.B) && same(this._rect('C'), original.C),
+            'disable restores the secondary monitor', dump());
+        this._procs.forEach(p => p.force_exit());
+    }
+
     async _run() {
         this._procs = [];
         await sleep(2000);
         Main.overview.hide();
         await sleep(1000);
+        if (GLib.getenv('SCOOCH_SCENARIO') === 'monitors') {
+            await this._monitors();
+            return;
+        }
 
         const lookup = () => Main.extensionManager.lookup('scooch@astolfisullaluna.it');
         const manager = () => lookup().stateObj._manager;
@@ -610,6 +764,7 @@ export default class Driver extends Extension {
         await this._extras(area, manager, lookup);
         await this._panel(area, manager, lookup);
         await this._corners(manager);
+        await this._launchers(lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});
         await sleep(4000);

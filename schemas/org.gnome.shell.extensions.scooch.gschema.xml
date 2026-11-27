@@ -27,6 +27,14 @@
       <default>[]</default>
       <summary>Window classes that are never tiled</summary>
     </key>
+    <key name="workspace-tiling" type="a{sb}">
+      <default>{}</default>
+      <summary>Internal: tiling choice of each workspace, by position</summary>
+    </key>
+    <key name="monitor-tiling" type="a{sb}">
+      <default>{}</default>
+      <summary>Internal: tiling choice of the secondary monitors, by connector</summary>
+    </key>
     <key name="shortcut-backup" type="s">
       <default>''</default>
       <summary>Internal: original values of the overridden system shortcuts</summary>
@@ -126,6 +134,22 @@
       <range min="0" max="32"/>
       <default>15</default>
       <summary>Corner radius used when it is not measured</summary>
+    </key>
+    <key name="launch-terminal" type="as">
+      <default>['&lt;Super&gt;Return']</default>
+      <summary>Open the terminal</summary>
+    </key>
+    <key name="launch-browser" type="as">
+      <default>['&lt;Super&gt;b']</default>
+      <summary>Open the default web browser</summary>
+    </key>
+    <key name="launch-files" type="as">
+      <default>['&lt;Super&gt;f']</default>
+      <summary>Open the default file manager</summary>
+    </key>
+    <key name="terminal-app" type="s">
+      <default>''</default>
+      <summary>Desktop file ID of the terminal to open, empty for automatic</summary>
     </key>
   </schema>
 </schemalist>
