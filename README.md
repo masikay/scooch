@@ -71,8 +71,11 @@ the left, Right makes it bigger and Left smaller; for a window on the right it i
 the opposite. Up and Down work the same way. Floating windows follow the half of
 the screen they are in.
 
-In resize mode the arrows (or H J K L) pick the edge to move, Shift reverses the
-direction, R switches between grow and shrink, Escape or Enter leave the mode.
+Super+R (grow) or Super+Shift+R (shrink) enter resize mode. Unlike
+Super+Ctrl+Arrows, here the arrows (or H J K L) pick which edge of the window to
+grow or shrink, so an edge touching the screen does not move. Shift reverses the
+direction, R switches between grow and shrink, and Escape, Enter or a mouse click
+leave the mode.
 
 Super+Shift+Arrows towards a side with no window gives the window that whole half
 of the screen: for example a window filling the top half can be sent to the left
