@@ -73,3 +73,14 @@ tests/integration/run.sh     # scenarios in an isolated headless GNOME Shell
 - A window that is fullscreen while the extension is disabled is not restored.
 - Tabs cannot be dragged with the mouse; drag the window itself or use the keys.
 - Stacks are dissolved when tiling is turned off.
+
+## License
+
+Copyright (C) 2026 Paolo Astolfi
+
+Scooch is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later
+version. It is distributed without any warranty. See [LICENSE](LICENSE).
+
+SPDX-License-Identifier: GPL-2.0-or-later
