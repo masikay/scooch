@@ -131,6 +131,53 @@ export default class Driver extends Extension {
         await sleep(1200);
     }
 
+    // Drop preview and swap highlight follow the corners of the target.
+    async _highlightCorners(lookup) {
+        const manager = () => lookup().stateObj._manager;
+        const corners = actor => {
+            const node = actor.get_theme_node();
+            return [St.Corner.TOPLEFT, St.Corner.TOPRIGHT, St.Corner.BOTTOMRIGHT, St.Corner.BOTTOMLEFT]
+                .map(corner => node.get_border_radius(corner)).join();
+        };
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        // Round at the top, square at the bottom, like Brave.
+        await this._open('R', '24', '0');
+        this._window('A').activate(global.get_current_time());
+        await sleep(2500);
+
+        const [x, y, w, h] = this._rect('R');
+        const [ax, ay, aw, ah] = this._rect('A');
+        let seen = null;
+        await this._drag([ax + aw / 2, ay + ah / 2], [x + w / 2, y + h / 2 + 30], Clutter.BUTTON_PRIMARY,
+            async () => {
+                seen = [corners(manager()._preview), corners(manager()._stackZone)];
+                await this._screenshot('corners-drop');
+                // Leave over the own tile so that nothing moves.
+                this._pointer.notify_absolute_motion(GLib.get_monotonic_time(), ax + aw / 2, ay + ah / 2);
+                await sleep(500);
+            });
+        this._check(seen?.[0] === '24,24,0,0' && seen[1] === '24,24,0,0',
+            'drop preview follows the corners of the target', `${seen}`);
+
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        const [key] = [
+            [Clutter.KEY_Left, 'left'], [Clutter.KEY_Right, 'right'],
+            [Clutter.KEY_Up, 'up'], [Clutter.KEY_Down, 'down'],
+        ].find(([, d]) => manager()._neighbourTile(this._window('A'), d) === this._window('R')) ?? [];
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_x);
+        const own = corners(manager()._swapMode._highlight);
+        if (key)
+            await this._press(key);
+        const other = corners(manager()._swapMode._highlight);
+        await this._press(Clutter.KEY_Escape);
+        this._check(!!key && own === '15,15,15,15' && other === '24,24,0,0',
+            'swap highlight follows the corners of each window', `${own} then ${other}`);
+        this._window('R').delete(global.get_current_time());
+        await sleep(1500);
+    }
+
     // Dragging over a window offers to stack the two.
     async _stackByDrag(area, lookup) {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -1140,6 +1187,7 @@ export default class Driver extends Extension {
         await this._directResize(area, lookup);
         await this._swapping(lookup);
         await this._stackByDrag(area, lookup);
+        await this._highlightCorners(lookup);
         await this._halves(area, lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});
