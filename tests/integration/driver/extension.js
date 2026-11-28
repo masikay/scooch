@@ -52,13 +52,14 @@ export default class Driver extends Extension {
         return !overlap && covered > 0.94 * area.width * area.height;
     }
 
-    async _drag(from, to, button, beforeDrop = null) {
+    async _drag(from, to, button, beforeDrop = null, modifier = true) {
         const time = () => GLib.get_monotonic_time();
         const press = Clutter.ButtonState.PRESSED;
         const release = Clutter.ButtonState.RELEASED;
         this._pointer.notify_absolute_motion(time(), ...from);
         await sleep(200);
-        this._keyboard.notify_keyval(time(), Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
+        if (modifier)
+            this._keyboard.notify_keyval(time(), Clutter.KEY_Super_L, Clutter.KeyState.PRESSED);
         await sleep(100);
         this._pointer.notify_button(time(), button, press);
         await sleep(200);
@@ -71,7 +72,8 @@ export default class Driver extends Extension {
         await beforeDrop?.();
         this._pointer.notify_button(time(), button, release);
         await sleep(100);
-        this._keyboard.notify_keyval(time(), Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
+        if (modifier)
+            this._keyboard.notify_keyval(time(), Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
         await sleep(1000);
     }
 
@@ -129,6 +131,73 @@ export default class Driver extends Extension {
         this._check(!same(this._rect('A'), this._rect('B')), 'the other window keeps the rest');
         this._window('D').unminimize();
         await sleep(1200);
+    }
+
+    // Dragging a tab takes only its window out of the stack.
+    async _unstackByTab(area, lookup) {
+        const manager = () => lookup().stateObj._manager;
+        const tree = () => manager()._treeOf(this._window('A'));
+        const stacked = () => tree().stackOf(this._window('A'))?.items.map(w => w.get_title()).join();
+        const together = () => tree().sameLeaf(this._window('A'), this._window('B'));
+        const bar = () => [...manager()._decorations._tabBars.values()][0].actor;
+        const tab = title => {
+            const names = tree().stackOf(this._window('A')).items.map(w => w.get_title());
+            const width = bar().width / names.length;
+            return [bar().x + width * (names.indexOf(title) + 0.4), bar().y + bar().height / 2];
+        };
+        const stack = async () => {
+            this._window('A').activate(global.get_current_time());
+            await sleep(900);
+            if (!stacked())
+                await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+            if (!together()) {
+                const [x, y, w] = this._rect('A');
+                const [bx, by, bw, bh] = this._rect('B');
+                await this._drag([bx + bw / 2, by + bh / 2], [x + w / 2, y + 10], Clutter.BUTTON_PRIMARY);
+                await sleep(600);
+            }
+        };
+        const dragTab = async (title, to, look = null) => {
+            await this._drag(tab(title), to, Clutter.BUTTON_PRIMARY, look, false);
+            await sleep(900);
+        };
+        let label = null;
+        const read = () => (label = manager()._preview?.child.text);
+
+        await stack();
+        this._check(together(), 'stack ready for the tab tests', `${stacked()}`);
+        let [x, y, w, h] = tree().rectOf(this._window('A')) ? Object.values(tree().rectOf(this._window('A'))) : [];
+
+        await dragTab('B', [x + w / 2, y + h / 2], read);
+        this._check(together() && !label, 'tab dropped on its own stack changes nothing', `${label}`);
+
+        await dragTab('B', [x + w - 25, y + h / 2 + 30], read);
+        this._check(!together() && label === 'Unstack' && this._rect('B')[0] > this._rect('A')[0] &&
+            this._fills(area, 'A', 'B', 'D'),
+        'dragging a tab to an edge unstacks it', `${label} ${this._dump('A', 'B', 'D')}`);
+
+        await stack();
+        const d = this._rect('D');
+        const stayed = this._rect('B');
+        await dragTab('A', [d[0] + d[2] / 2, d[1] + d[3] / 2 + 30], read);
+        // A now shares the tile of D, B keeps its place.
+        this._check(!together() && label === 'Split' && this._rect('B').join() === stayed.join() &&
+            this._rect('A')[0] === d[0] && this._rect('D')[0] === d[0] && this._rect('D')[3] < d[3],
+        'a tab dragged onto another window leaves alone', `${label} ${this._dump('A', 'B', 'D')}`);
+        this._check(manager()._grab === null && !manager()._preview, 'the drag ends cleanly');
+        if (stacked()) {
+            this._window('A').activate(global.get_current_time());
+            await sleep(900);
+            await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+        }
+        // Leave no stack behind for the following scenarios.
+        for (const name of ['A', 'B', 'D']) {
+            if (manager()._treeOf(this._window(name)).stackOf(this._window(name))) {
+                this._window(name).activate(global.get_current_time());
+                await sleep(900);
+                await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+            }
+        }
     }
 
     // Drop preview and swap highlight follow the corners of the target.
@@ -1188,6 +1257,7 @@ export default class Driver extends Extension {
         await this._swapping(lookup);
         await this._stackByDrag(area, lookup);
         await this._highlightCorners(lookup);
+        await this._unstackByTab(area, lookup);
         await this._halves(area, lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});

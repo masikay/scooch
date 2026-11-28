@@ -45,6 +45,12 @@ on by default. Super+Y acts on the monitor of the focused window, and the top
 bar menu has a switch for it. "Tile this workspace" and the Quick Settings
 toggle only concern the primary monitor.
 
+## Unstacking with the mouse
+
+Drag a tab out of the tab bar: only its window leaves the stack. Drop it near an
+edge of the stack to put it beside it, or on another window to split that one or
+stack with it. Dropping it on the middle of its own stack changes nothing.
+
 ## Shortcuts
 
 | Shortcut | Action |
@@ -124,7 +130,6 @@ SCOOCH_SCENARIO=crossing tests/integration/run.sh   # moves between monitors
 
 - Saved geometry and per window floating last for the current session only.
 - A window that is fullscreen while the extension is disabled is not restored.
-- Tabs cannot be dragged with the mouse; drag the window itself or use the keys.
 - Stacks are dissolved when tiling is turned off.
 
 ## License

@@ -63,7 +63,7 @@ gnome-shell --headless --wayland --no-x11 --wayland-display scooch-test \
 shell=$!
 export WAYLAND_DISPLAY=scooch-test
 i=0
-while [ $i -lt 450 ] && ! grep -q '^DONE' "$SCOOCH_LOG"; do sleep 1; i=$((i+1)); done
+while [ $i -lt 520 ] && ! grep -q '^DONE' "$SCOOCH_LOG"; do sleep 1; i=$((i+1)); done
 kill $shell
 wait $shell || true
 SESSION
