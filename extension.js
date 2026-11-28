@@ -28,6 +28,7 @@ export default class ScoochExtension extends Extension {
         this._settings = this.getSettings();
 
         this._actions = {
+            'close-window': () => this._manager.closeFocused(),
             'toggle-tiling': () => this._manager.toggleTiling(),
             'toggle-floating': () => this._manager.toggleFloating(),
             'toggle-orientation': () => this._manager.toggleOrientation(),

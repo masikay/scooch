@@ -229,6 +229,18 @@ export default class Driver extends Extension {
         this._check(wasStarted('browser'), 'shortcuts work again once Scooch is on');
         forget('browser');
 
+        await this._open('Q');
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_q);
+        this._check(!this._window('Q'), 'Super+Q closes the focused window');
+        await this._open('Q');
+        settings.set_boolean('tiling-enabled', false);
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_q);
+        this._check(!!this._window('Q'), 'with Scooch off Super+Q does nothing');
+        settings.set_boolean('tiling-enabled', true);
+        this._window('Q').delete(global.get_current_time());
+        await sleep(900);
+
         // Disabling the extension releases them too.
         Main.extensionManager.disableExtension('scooch@astolfisullaluna.it');
         await sleep(1500);

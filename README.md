@@ -51,6 +51,7 @@ toggle only concern the primary monitor.
 | Super+Enter | Open the terminal |
 | Super+B | Open the default web browser |
 | Super+F | Open the default file manager |
+| Super+Q | Close the window (Alt+F4 keeps working) |
 | Super+Y | Toggle tiling on the workspace (or on the secondary monitor) |
 | Super+G | Toggle floating for the focused window |
 | Super+O | Toggle split orientation |

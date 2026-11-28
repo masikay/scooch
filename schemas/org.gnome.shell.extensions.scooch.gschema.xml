@@ -163,5 +163,9 @@
       <default>['&lt;Super&gt;&lt;Control&gt;Up']</default>
       <summary>Resize the window, moving its divider up</summary>
     </key>
+    <key name="close-window" type="as">
+      <default>['&lt;Super&gt;q']</default>
+      <summary>Close the focused window</summary>
+    </key>
   </schema>
 </schemalist>

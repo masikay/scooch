@@ -72,6 +72,7 @@ export default class ScoochPreferences extends ExtensionPreferences {
             ['launch-terminal', 'Open the terminal'],
             ['launch-browser', 'Open the web browser'],
             ['launch-files', 'Open the file manager'],
+            ['close-window', 'Close the window'],
             ['toggle-tiling', 'Toggle tiling on the workspace'],
             ['toggle-floating', 'Toggle floating for the window'],
             ['toggle-orientation', 'Toggle split orientation'],
