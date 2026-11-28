@@ -3,10 +3,8 @@
 
 // Scooch: automatic tiling for GNOME Shell, modelled on COSMIC desktop.
 //
-// The extension also runs in the "unlock-dialog" session mode (see
-// metadata.json). Otherwise locking the screen would disable it, which
-// restores every window and loses the layout. The keybindings are only active
-// in the normal and overview modes, so nothing reacts to the lock screen.
+// The extension also runs in the "unlock-dialog" session mode, see disable().
+// Nothing of it reacts to the keyboard or shows up on the lock screen.
 
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -66,9 +64,12 @@ export default class ScoochExtension extends Extension {
         });
         Main.panel.addToStatusArea(this.uuid, this._panelIndicator);
         Main.sessionMode.connectObject('updated', () => {
-            // Nothing of ours stays over the lock screen.
-            if (Main.sessionMode.isLocked)
+            // On the lock screen release the keyboard and show nothing.
+            if (Main.sessionMode.isLocked) {
                 this._popup.close();
+                this._manager.stopModes();
+            }
+            this._updateKeybindings();
             this._updateIndicators();
         }, this);
         Main.layoutManager.connectObject(
@@ -76,17 +77,25 @@ export default class ScoochExtension extends Extension {
         this._updateIndicators();
 
         this._keybindingsAdded = false;
+        this._updateShortcutOverrides();
         this._updateKeybindings();
         this._settings.connectObject(
             'changed::override-system-shortcuts', () => this._updateShortcutOverrides(),
             'changed::tiling-enabled', () => {
                 this._popup.close();
+                this._updateShortcutOverrides();
                 this._updateKeybindings();
             },
             this);
     }
 
     disable() {
+        // Why metadata.json declares the "unlock-dialog" session mode: without
+        // it, locking the screen would call this method, which moves every
+        // window back to its floating geometry. The tiling layout, stacks and
+        // floating choices, held only in memory, would be lost at each unlock.
+        // While locked the keybindings are removed and no key events are
+        // handled (see the "updated" handler of Main.sessionMode).
         this._popup.close();
         this._popup = null;
         this._settings.disconnectObject(this);
@@ -107,11 +116,15 @@ export default class ScoochExtension extends Extension {
     }
 
     // While Scooch is turned off all of its shortcuts are released, so that
-    // the system ones work as usual.
+    // the system ones work as usual. None is registered on the lock screen.
     _updateKeybindings() {
-        this._removeKeybindings();
-        this._updateShortcutOverrides();
-        if (!this._settings.get_boolean('tiling-enabled'))
+        const wanted = this._settings.get_boolean('tiling-enabled') &&
+            !Main.sessionMode.isLocked;
+        if (!wanted) {
+            this._removeKeybindings();
+            return;
+        }
+        if (this._keybindingsAdded)
             return;
 
         for (const [name, action] of Object.entries(this._actions)) {

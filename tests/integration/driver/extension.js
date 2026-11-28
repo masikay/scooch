@@ -454,6 +454,41 @@ export default class Driver extends Extension {
         await sleep(1200);
     }
 
+    // The lock screen: still enabled, but deaf to the keyboard.
+    async _lockScreen(lookup) {
+        const manager = () => lookup().stateObj._manager;
+        const registered = () => ['close-window', 'show-shortcuts', 'launch-terminal', 'toggle-tiling']
+            // Removed bindings stay in the table, allowed in no mode.
+            .filter(name => Main.wm._allowedKeybindings[name]);
+        const wm = new Gio.Settings({schema_id: 'org.gnome.desktop.wm.keybindings'});
+        const freed = () => !wm.get_strv('maximize').includes('<Super>Up');
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        const rects = this._dump('A', 'B', 'D');
+        const before = manager();
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_r);
+        const inMode = !!manager()._resizeMode.window;
+
+        Main.sessionMode.pushMode('unlock-dialog');
+        await sleep(1500);
+        this._check(manager() === before && inMode && !manager()._resizeMode.window,
+            'locking keeps the extension and leaves resize mode');
+        this._check(registered().length === 0 && freed(), 'no keybinding on the lock screen',
+            `${registered()}`);
+        this._check(!lookup().stateObj._panelIndicator.visible, 'no menu on the lock screen');
+        const open = global.get_window_actors().length;
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_q);
+        this._check(global.get_window_actors().length === open && !!this._window('A'),
+            'Super+Q does nothing on the lock screen');
+
+        Main.sessionMode.popMode('unlock-dialog');
+        await sleep(1500);
+        this._check(registered().length === 4 && freed() && lookup().stateObj._panelIndicator.visible,
+            'keybindings and menu are back after unlocking', `${registered()}`);
+        this._check(this._dump('A', 'B', 'D') === rects, 'the layout survives the lock screen',
+            `${rects} -> ${this._dump('A', 'B', 'D')}`);
+    }
+
     async _launchers(lookup) {
         const settings = lookup().stateObj.getSettings();
         const wasStarted = name =>
@@ -1371,6 +1406,7 @@ export default class Driver extends Extension {
         await this._panel(area, manager, lookup);
         await this._corners(manager);
         await this._launchers(lookup);
+        await this._lockScreen(lookup);
         await this._directResize(area, lookup);
         await this._swapping(lookup);
         await this._stackByDrag(area, lookup);

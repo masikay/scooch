@@ -3,6 +3,7 @@
   "name": "Scooch",
   "description": "Automatic tiling modelled on COSMIC desktop. Windows scooch over to make room.",
   "shell-version": ["51"],
+  "url": "https://github.com/masikay/scooch",
   "session-modes": ["user", "unlock-dialog"],
   "settings-schema": "org.gnome.shell.extensions.scooch"
 }

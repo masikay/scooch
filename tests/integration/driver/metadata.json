@@ -1,1 +1,1 @@
-{"uuid": "driver@scooch.test", "name": "Scooch test driver", "description": "Runs the integration scenarios", "shell-version": ["51"]}
+{"uuid": "driver@scooch.test", "name": "Scooch test driver", "description": "Runs the integration scenarios", "shell-version": ["51"], "session-modes": ["user", "unlock-dialog"]}
