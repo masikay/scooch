@@ -9,29 +9,24 @@
     border-style: solid;
 }
 
-/* Tabs of a window stack. */
+/* Tabs of a window stack. Background and text colors follow the theme and are
+ * set in code; the neutral greys below work on light and dark ones. */
 .scooch-tab-bar {
-    background-color: #222226;
     padding: 3px;
     spacing: 3px;
 }
 
-.scooch-tab-backdrop {
-    background-color: #222226;
-}
-
 .scooch-tab {
     border-radius: 9px;
-    color: #c0bfbc;
 }
 
 .scooch-tab:hover {
-    background-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(128, 128, 128, 0.18);
 }
 
 .scooch-tab:checked {
-    background-color: rgba(255, 255, 255, 0.16);
-    color: #ffffff;
+    background-color: rgba(128, 128, 128, 0.32);
+    font-weight: bold;
 }
 
 .scooch-tab-button {
@@ -67,13 +62,36 @@
 
 /* Offered at the top of a window while another one is dragged over it. */
 .scooch-stack-zone {
-    background-color: rgba(30, 30, 34, 0.85);
     border: 2px solid -st-accent-color;
     border-radius: 15px;
-    color: #ffffff;
     font-weight: bold;
 }
 
 .scooch-drop-label {
     padding: 8px 16px;
+}
+
+/* Popup listing the keyboard shortcuts, colored like the theme's dialogs. */
+.modal-dialog.scooch-help {
+    padding: 12px 24px 24px;
+    spacing: 40px;
+}
+
+.scooch-help-column {
+    spacing: 4px;
+}
+
+.scooch-help-title {
+    color: -st-accent-color;
+    font-weight: bold;
+    padding: 12px 0 4px;
+}
+
+.scooch-help-row {
+    spacing: 16px;
+}
+
+.scooch-help-keys {
+    font-weight: bold;
+    min-width: 11em;
 }

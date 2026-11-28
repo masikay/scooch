@@ -39,6 +39,7 @@ Preferences: `gnome-extensions prefs scooch@astolfisullaluna.it`.
 
 | Shortcut | Action |
 | --- | --- |
+| Super+K | Show all shortcuts in a popup (any key or click closes it) |
 | Super+Enter | Open the terminal |
 | Super+B | Open the default web browser |
 | Super+F | Open the default file manager |

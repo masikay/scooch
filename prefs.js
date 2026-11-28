@@ -69,6 +69,7 @@ export default class ScoochPreferences extends ExtensionPreferences {
             'The system shortcuts are restored when the extension is disabled');
 
         for (const [key, title] of [
+            ['show-shortcuts', 'Show all shortcuts'],
             ['launch-terminal', 'Open the terminal'],
             ['launch-browser', 'Open the web browser'],
             ['launch-files', 'Open the file manager'],

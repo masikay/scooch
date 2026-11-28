@@ -171,5 +171,9 @@
       <default>['&lt;Super&gt;x']</default>
       <summary>Choose a window to swap places with</summary>
     </key>
+    <key name="show-shortcuts" type="as">
+      <default>['&lt;Super&gt;k']</default>
+      <summary>Show the list of keyboard shortcuts</summary>
+    </key>
   </schema>
 </schemalist>

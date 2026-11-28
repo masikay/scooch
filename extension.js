@@ -19,6 +19,7 @@ import {TilingManager} from './lib/manager.js';
 import {PanelIndicator} from './lib/panelIndicator.js';
 import {TilingIndicator} from './lib/quickSettings.js';
 import {overrideSystemShortcuts, restoreSystemShortcuts} from './lib/shortcuts.js';
+import {ShortcutsPopup} from './lib/shortcutsPopup.js';
 
 const DIRECTIONS = ['left', 'right', 'up', 'down'];
 // These repeat while the keys are held.
@@ -27,7 +28,9 @@ export default class ScoochExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
 
+        this._popup = new ShortcutsPopup(this._settings);
         this._actions = {
+            'show-shortcuts': () => this._popup.open(),
             'close-window': () => this._manager.closeFocused(),
             'toggle-tiling': () => this._manager.toggleTiling(),
             'toggle-floating': () => this._manager.toggleFloating(),
@@ -62,7 +65,12 @@ export default class ScoochExtension extends Extension {
             openPreferences: () => this.openPreferences(),
         });
         Main.panel.addToStatusArea(this.uuid, this._panelIndicator);
-        Main.sessionMode.connectObject('updated', () => this._updateIndicators(), this);
+        Main.sessionMode.connectObject('updated', () => {
+            // Nothing of ours stays over the lock screen.
+            if (Main.sessionMode.isLocked)
+                this._popup.close();
+            this._updateIndicators();
+        }, this);
         Main.layoutManager.connectObject(
             'monitors-changed', () => this._updateIndicators(), this);
         this._updateIndicators();
@@ -71,11 +79,16 @@ export default class ScoochExtension extends Extension {
         this._updateKeybindings();
         this._settings.connectObject(
             'changed::override-system-shortcuts', () => this._updateShortcutOverrides(),
-            'changed::tiling-enabled', () => this._updateKeybindings(),
+            'changed::tiling-enabled', () => {
+                this._popup.close();
+                this._updateKeybindings();
+            },
             this);
     }
 
     disable() {
+        this._popup.close();
+        this._popup = null;
         this._settings.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);

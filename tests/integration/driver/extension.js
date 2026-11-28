@@ -133,6 +133,59 @@ export default class Driver extends Extension {
         await sleep(1200);
     }
 
+    // Tab bar and "Stack" band take the colors of the theme.
+    async _themedStacks(lookup) {
+        const manager = () => lookup().stateObj._manager;
+        const hex = c => [c.red, c.green, c.blue].map(v => v.toString(16).padStart(2, '0')).join('');
+        const colors = actor => {
+            const node = actor.get_theme_node();
+            return [hex(node.get_background_color()), hex(node.get_foreground_color())].join();
+        };
+        const css = Gio.File.new_for_path(`${GLib.getenv('XDG_DATA_HOME')}/stack-light.css`);
+        css.replace_contents('.modal-dialog { background-color: #e6e9ef; color: #4c4f69; } ' +
+            '.button.default { background-color: #179299; color: #eff1f5; }',
+        null, false, Gio.FileCreateFlags.NONE, null);
+        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+        theme.load_stylesheet(css);
+        manager()._queueDecorations();
+        await sleep(900);
+        const bar = [...manager()._decorations._tabBars.values()][0];
+        const label = () => bar.actor.get_first_child().get_first_child().get_child().get_children().at(-1);
+        this._check(colors(bar.actor) === 'e6e9ef,4c4f69' && colors(bar.backdrop).startsWith('e6e9ef') &&
+            colors(label()).endsWith('4c4f69'), 'tab bar takes the colors of the theme',
+        `${colors(bar.actor)} ${colors(bar.backdrop)} ${colors(label())}`);
+        await this._screenshot('tabs-light');
+
+        const [x, y, w] = this._rect('A');
+        const [bx, by, bw, bh] = this._rect('B');
+        const centre = [bx + bw / 2, by + bh / 2];
+        let idle = null;
+        let active = null;
+        // Near the left edge: the middle of a stack would already join it.
+        await this._drag(centre, [x + 25, y + 200], Clutter.BUTTON_PRIMARY, async () => {
+            this._log(`INFO band idle over ${manager()._preview?.child.text}`);
+            idle = colors(manager()._stackZone);
+            this._pointer.notify_absolute_motion(GLib.get_monotonic_time(), x + w / 2, y + 10);
+            await sleep(500);
+            active = colors(manager()._stackZone);
+            await this._screenshot('band-light');
+            // Back over its own tile so that nothing changes.
+            this._pointer.notify_absolute_motion(GLib.get_monotonic_time(), ...centre);
+            await sleep(500);
+        });
+        this._check(idle === 'e6e9ef,4c4f69' && active === '179299,eff1f5',
+            'the Stack band takes the colors of the theme', `${idle} then ${active}`);
+
+        theme.unload_stylesheet(css);
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+    }
+
     // Dragging a tab takes only its window out of the stack.
     async _unstackByTab(area, lookup) {
         const manager = () => lookup().stateObj._manager;
@@ -448,6 +501,65 @@ export default class Driver extends Extension {
         this._check(!!this._window('Q'), 'with Scooch off Super+Q does nothing');
         settings.set_boolean('tiling-enabled', true);
         this._window('Q').delete(global.get_current_time());
+        await sleep(900);
+
+        // The popup with all shortcuts.
+        const popup = () => lookup().stateObj._popup;
+        const texts = () => {
+            const found = [];
+            const walk = actor => {
+                if (actor.text !== undefined)
+                    found.push(actor.text);
+                actor.get_children().forEach(walk);
+            };
+            walk(popup()._actor);
+            return found;
+        };
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        const shown = popup().visible ? texts() : [];
+        this._check(['Super+K', 'Super+Enter', 'Super+Q', 'Super+Arrows', 'Super+Shift+Arrows',
+            'Super+Ctrl+Arrows', 'Super+D', 'Super+X'].every(k => shown.includes(k)),
+        'Super+K lists the shortcuts', shown.join(' | '));
+        const panel = popup()._actor?.get_first_child();
+        const monitor = Main.layoutManager.primaryMonitor;
+        this._check(panel && panel.y >= 0 && panel.y + panel.height <= monitor.height &&
+            panel.x >= 0 && panel.x + panel.width <= monitor.width, 'the list fits on the screen',
+        `${panel?.x} ${panel?.y} ${panel?.width} ${panel?.height}`);
+        await this._screenshot('help');
+        await this._press(Clutter.KEY_Escape);
+        this._check(!popup().visible, 'Escape closes it');
+
+        // A light theme: the popup must take its colors.
+        const css = Gio.File.new_for_path(`${GLib.getenv('XDG_DATA_HOME')}/light.css`);
+        css.replace_contents('.modal-dialog { background-color: #e6e9ef; color: #4c4f69; }',
+            null, false, Gio.FileCreateFlags.NONE, null);
+        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+        theme.load_stylesheet(css);
+        await sleep(600);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        const colors = () => {
+            const dialog = popup()._actor.get_first_child();
+            const label = dialog.get_first_child().get_child_at_index(1).get_child_at_index(1);
+            const hex = c => [c.red, c.green, c.blue].map(v => v.toString(16).padStart(2, '0')).join('');
+            return [hex(dialog.get_theme_node().get_background_color()),
+                hex(label.get_theme_node().get_foreground_color())].join();
+        };
+        const seen = popup().visible ? colors() : '';
+        this._check(seen === 'e6e9ef,4c4f69', 'the popup takes the colors of the theme', seen);
+        await this._press(Clutter.KEY_Escape);
+        theme.unload_stylesheet(css);
+        await sleep(600);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        this._check(!popup().visible, 'Super+K closes it too');
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        await this._click([40, 400]);
+        this._check(!popup().visible, 'a click closes it');
+        settings.set_boolean('tiling-enabled', false);
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_k);
+        this._check(!popup().visible, 'with Scooch off Super+K does nothing');
+        settings.set_boolean('tiling-enabled', true);
         await sleep(900);
 
         // Disabling the extension releases them too.
@@ -1263,6 +1375,7 @@ export default class Driver extends Extension {
         await this._swapping(lookup);
         await this._stackByDrag(area, lookup);
         await this._highlightCorners(lookup);
+        await this._themedStacks(lookup);
         await this._unstackByTab(area, lookup);
         await this._halves(area, lookup);
 
