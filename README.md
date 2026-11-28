@@ -28,7 +28,7 @@ Automatic tiling for GNOME Shell 51, modelled on the autotiling of COSMIC deskto
 The grid icon opens a menu with the master switch, the tiling switch for the
 current workspace, sliders for the gaps, border width and corner radius, and the
 main options. With the master switch off, windows go back to their original
-geometry and the system shortcuts work as usual.
+geometry, the Scooch shortcuts are released and the system ones work as usual.
 
 The border follows the corners of each window: their radius is measured from the
 window contents. Turn "Detect corner radius" off to use a fixed radius instead.
@@ -58,7 +58,7 @@ toggle only concern the primary monitor.
 | Super+Arrows | Move focus (left and right also switch tabs) |
 | Super+Shift+Arrows | Move the window (reorders tabs, joins or leaves stacks) |
 | Super+Ctrl+Arrows | Resize, moving the window divider in the arrow direction |
-| Super+R / Super+Shift+R | Resize mode, growing or shrinking |
+| Super+R | Resize mode |
 | Super+drag | Move a window (GNOME default) |
 | Super+middle drag | Resize a window (GNOME default) |
 
@@ -71,11 +71,8 @@ the left, Right makes it bigger and Left smaller; for a window on the right it i
 the opposite. Up and Down work the same way. Floating windows follow the half of
 the screen they are in.
 
-Super+R (grow) or Super+Shift+R (shrink) enter resize mode. Unlike
-Super+Ctrl+Arrows, here the arrows (or H J K L) pick which edge of the window to
-grow or shrink, so an edge touching the screen does not move. Shift reverses the
-direction, R switches between grow and shrink, and Escape, Enter or a mouse click
-leave the mode.
+Super+R enters resize mode, where the arrows (or H J K L) alone do the same as
+Super+Ctrl+Arrows. Escape, Enter or a mouse click leave the mode.
 
 Super+Shift+Arrows towards a side with no window gives the window that whole half
 of the screen: for example a window filling the top half can be sent to the left
@@ -84,7 +81,10 @@ or right half. Pressed again, it moves on to the next monitor.
 To build a stack, press Super+S on a window, then drag other windows onto its
 tabs or its centre (or move them into it with Super+Shift+Arrows).
 
-The application shortcuts also work while tiling is turned off. GNOME has no
+With the master switch off, none of the shortcuts above is active, the
+application ones included.
+
+GNOME has no
 default terminal setting: "Automatic" uses `xdg-terminal-exec` when installed,
 otherwise Ptyxis, GNOME Console or GNOME Terminal. Another one can be chosen in
 the preferences.

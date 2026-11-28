@@ -32,8 +32,7 @@ export default class ScoochExtension extends Extension {
             'toggle-floating': () => this._manager.toggleFloating(),
             'toggle-orientation': () => this._manager.toggleOrientation(),
             'toggle-stack': () => this._manager.toggleStack(),
-            'resize-grow': () => this._manager.startResize(true),
-            'resize-shrink': () => this._manager.startResize(false),
+            'resize-mode': () => this._manager.startResize(),
         };
         for (const direction of DIRECTIONS) {
             this._actions[`focus-${direction}`] = () => this._manager.focus(direction);
@@ -41,7 +40,7 @@ export default class ScoochExtension extends Extension {
             this._actions[`resize-${direction}`] = () => this._manager.resizeTowards(direction);
         }
 
-        // Application shortcuts, active even when tiling is turned off.
+        // Application shortcuts, also available in the overview.
         this._launchers = {
             'launch-terminal': () => openTerminal(this._settings),
             'launch-browser': () => openBrowser(),
@@ -68,8 +67,6 @@ export default class ScoochExtension extends Extension {
 
         this._keybindingsAdded = false;
         this._updateKeybindings();
-        for (const [name, action] of Object.entries(this._launchers))
-            this._addKeybinding(name, action, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
         this._settings.connectObject(
             'changed::override-system-shortcuts', () => this._updateShortcutOverrides(),
             'changed::tiling-enabled', () => this._updateKeybindings(),
@@ -81,7 +78,6 @@ export default class ScoochExtension extends Extension {
         Main.sessionMode.disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         this._removeKeybindings();
-        Object.keys(this._launchers).forEach(name => Main.wm.removeKeybinding(name));
         this._launchers = null;
         restoreSystemShortcuts(this._settings);
 
@@ -95,8 +91,8 @@ export default class ScoochExtension extends Extension {
         this._settings = null;
     }
 
-    // While Scooch is turned off its shortcuts are released, so that the
-    // system ones work as usual.
+    // While Scooch is turned off all of its shortcuts are released, so that
+    // the system ones work as usual.
     _updateKeybindings() {
         this._removeKeybindings();
         this._updateShortcutOverrides();
@@ -108,6 +104,8 @@ export default class ScoochExtension extends Extension {
                 ? Meta.KeyBindingFlags.NONE : Meta.KeyBindingFlags.IGNORE_AUTOREPEAT;
             this._addKeybinding(name, action, Shell.ActionMode.NORMAL, flags);
         }
+        for (const [name, action] of Object.entries(this._launchers))
+            this._addKeybinding(name, action, Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW);
         this._keybindingsAdded = true;
     }
 
@@ -118,7 +116,8 @@ export default class ScoochExtension extends Extension {
     _removeKeybindings() {
         if (!this._keybindingsAdded)
             return;
-        Object.keys(this._actions).forEach(name => Main.wm.removeKeybinding(name));
+        [...Object.keys(this._actions), ...Object.keys(this._launchers)]
+            .forEach(name => Main.wm.removeKeybinding(name));
         this._keybindingsAdded = false;
     }
 

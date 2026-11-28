@@ -211,9 +211,32 @@ export default class Driver extends Extension {
 
         settings.set_boolean('tiling-enabled', false);
         await sleep(900);
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_b);
-        this._check(wasStarted('browser'), 'application shortcuts work with tiling off');
+        for (const [name, key] of [
+            ['terminal', Clutter.KEY_Return], ['browser', Clutter.KEY_b], ['files', Clutter.KEY_f],
+        ]) {
+            await this._press(Clutter.KEY_Super_L, key);
+            this._check(!wasStarted(name), `with Scooch off the ${name} shortcut does nothing`);
+            Main.overview.hide();
+            await sleep(600);
+        }
+        // Super+Y would turn tiling on again if it were still bound.
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_y);
+        this._check(!settings.get_boolean('tiling-enabled'),
+            'with Scooch off the tiling shortcuts do nothing');
         settings.set_boolean('tiling-enabled', true);
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_b);
+        this._check(wasStarted('browser'), 'shortcuts work again once Scooch is on');
+        forget('browser');
+
+        // Disabling the extension releases them too.
+        Main.extensionManager.disableExtension('scooch@astolfisullaluna.it');
+        await sleep(1500);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_b);
+        this._check(!wasStarted('browser'), 'no shortcut with the extension disabled');
+        Main.overview.hide();
+        Main.extensionManager.enableExtension('scooch@astolfisullaluna.it');
+        await sleep(1500);
         settings.reset('terminal-app');
         await sleep(900);
     }
@@ -483,40 +506,59 @@ export default class Driver extends Extension {
         'animation ends cleanly');
         settings.reset('animation-duration');
 
-        // Keyboard resize, tiled window
-        // Pick a window with a neighbour on its right.
+        // Keyboard resize mode, tiled windows. Pick one with a neighbour on
+        // its right, then that neighbour.
         manager().toggleOrientation();
         await sleep(900);
-        const leftmost = ['A', 'B', 'D']
-            .find(t => this._rect(t)[0] + this._rect(t)[2] < area.x + area.width - 20);
-        this._log(`INFO resizing ${leftmost} of ${this._dump('A', 'B', 'D')}`);
-        await focus(leftmost);
-        const width = this._rect(leftmost)[2];
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_r);
-        this._check(manager()._resizeMode.window === this._window(leftmost), 'Super+R enters resize mode');
-        await this._press(Clutter.KEY_Right);
-        await this._press(Clutter.KEY_Right);
-        await this._screenshot('resize');
-        this._check(Math.abs(this._rect(leftmost)[2] - width - 80) <= 2, 'resize mode grows the window',
-            `${width} -> ${this._rect(leftmost)[2]}`);
-        await this._press(Clutter.KEY_r);
-        await this._press(Clutter.KEY_Right);
-        this._check(Math.abs(this._rect(leftmost)[2] - width - 40) <= 2, 'R switches to shrinking',
-            `${width} -> ${this._rect(leftmost)[2]}`);
-        await this._press(Clutter.KEY_Escape);
-        this._check(!manager()._resizeMode.window && focused() === leftmost,
-            'Escape leaves resize mode', focused());
+        const end = area.x + area.width - 20;
+        const names = ['A', 'B', 'D'];
+        const leftmost = names.find(t => this._rect(t)[0] + this._rect(t)[2] < end);
+        const rightmost = names.find(t => this._rect(t)[1] === this._rect(leftmost)[1] && t !== leftmost);
+        this._log(`INFO resizing ${leftmost} and ${rightmost} of ${this._dump('A', 'B', 'D')}`);
+        const near = (a, b) => Math.abs(a - b) <= 2;
+        for (const [title, grow, shrink, side] of [
+            [leftmost, Clutter.KEY_Right, Clutter.KEY_Left, 'left'],
+            [rightmost, Clutter.KEY_Left, Clutter.KEY_Right, 'right'],
+        ]) {
+            await focus(title);
+            const width = this._rect(title)[2];
+            await this._press(Clutter.KEY_Super_L, Clutter.KEY_r);
+            this._check(manager()._resizeMode.window === this._window(title),
+                `Super+R enters resize mode (${side})`);
+            await this._press(grow);
+            await this._press(grow);
+            await this._screenshot('resize');
+            this._check(near(this._rect(title)[2], width + 80),
+                `resize mode on the ${side}: the arrow away from the screen edge grows`,
+                `${width} -> ${this._rect(title)[2]}`);
+            await this._press(shrink);
+            await this._press(shrink);
+            this._check(near(this._rect(title)[2], width),
+                `resize mode on the ${side}: the opposite arrow shrinks`,
+                `${width} -> ${this._rect(title)[2]}`);
+            await this._press(Clutter.KEY_Escape);
+            this._check(!manager()._resizeMode.window && focused() === title,
+                'Escape leaves resize mode', focused());
+        }
 
-        // Keyboard resize, floating window
+        // A floating window in the middle keeps growing on the same side.
+        await focus(leftmost);
         manager().toggleFloating();
         await sleep(1200);
-        const floating = this._rect(leftmost);
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_Shift_L, Clutter.KEY_r);
+        const x = area.x + (area.width - 400) / 2;
+        this._window(leftmost).move_resize_frame(true, x, area.y + 100, 400, 300);
+        await sleep(900);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_r);
+        await this._press(Clutter.KEY_Right);
+        await this._press(Clutter.KEY_l);
+        await this._press(Clutter.KEY_Right);
+        this._check(this._rect(leftmost)[0] === x && this._rect(leftmost)[2] === 520,
+            'centred floating window keeps growing', `${this._rect(leftmost)}`);
         await this._press(Clutter.KEY_Left);
+        this._check(this._rect(leftmost)[0] === x && this._rect(leftmost)[2] === 480,
+            'and shrinks back on the same side', `${this._rect(leftmost)}`);
         await this._press(Clutter.KEY_Return);
-        this._check(this._rect(leftmost)[2] === floating[2] - 40 &&
-            this._rect(leftmost)[0] === floating[0] + 40, 'resize mode shrinks a floating window',
-        `${floating} -> ${this._rect(leftmost)}`);
+        this._check(!manager()._resizeMode.window, 'Enter leaves resize mode');
         manager().toggleFloating();
         await sleep(1200);
 

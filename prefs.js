@@ -18,7 +18,7 @@ export default class ScoochPreferences extends ExtensionPreferences {
         const tiling = new Adw.PreferencesGroup({title: 'Tiling'});
         page.add(tiling);
         this._addSwitch(tiling, settings, 'tiling-enabled', 'Enable Scooch',
-            'When off, windows and system shortcuts are left alone');
+            'When off, windows are left alone and no Scooch shortcut is active');
         this._addSwitch(tiling, settings, 'tile-by-default',
             'Tile workspaces by default',
             'Each workspace can still be toggled on its own');
@@ -80,8 +80,7 @@ export default class ScoochPreferences extends ExtensionPreferences {
             ['resize-right', 'Resize towards the right'],
             ['resize-up', 'Resize upwards'],
             ['resize-down', 'Resize downwards'],
-            ['resize-grow', 'Resize mode: grow'],
-            ['resize-shrink', 'Resize mode: shrink'],
+            ['resize-mode', 'Resize mode'],
             ['focus-left', 'Focus left'],
             ['focus-right', 'Focus right'],
             ['focus-up', 'Focus up'],

@@ -110,13 +110,9 @@
       <default>['&lt;Super&gt;s']</default>
       <summary>Stack or unstack windows</summary>
     </key>
-    <key name="resize-grow" type="as">
+    <key name="resize-mode" type="as">
       <default>['&lt;Super&gt;r']</default>
-      <summary>Enter resize mode, growing the window</summary>
-    </key>
-    <key name="resize-shrink" type="as">
-      <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
-      <summary>Enter resize mode, shrinking the window</summary>
+      <summary>Enter keyboard resize mode</summary>
     </key>
     <key name="tiling-enabled" type="b">
       <default>true</default>
