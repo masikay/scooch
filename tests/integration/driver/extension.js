@@ -130,6 +130,49 @@ export default class Driver extends Extension {
         await sleep(1200);
     }
 
+    // Super+X chooses a window to swap with.
+    async _swapping(lookup) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const manager = () => lookup().stateObj._manager;
+        const quick = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
+        this._check(quick.get_strv('toggle-quick-settings').includes('<Super>s'),
+            'Quick Settings keep Super+S', `${quick.get_strv('toggle-quick-settings')}`);
+
+        const focused = () => global.display.focus_window?.get_title();
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        // Any direction with a neighbour will do.
+        const [key, direction] = [
+            [Clutter.KEY_Left, 'left'], [Clutter.KEY_Right, 'right'],
+            [Clutter.KEY_Up, 'up'], [Clutter.KEY_Down, 'down'],
+        ].find(([, d]) => manager()._neighbourTile(this._window('A'), d));
+        const other = manager()._neighbourTile(this._window('A'), direction).get_title();
+        const a = this._rect('A');
+        const b = this._rect(other);
+
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_x);
+        await this._press(key);
+        await this._screenshot('swap');
+        await this._press(Clutter.KEY_Escape);
+        this._check(!manager()._swapMode.window && same(this._rect('A'), a) && focused() === 'A',
+            'Escape cancels the swap', this._dump('A', other));
+
+        for (const [confirm, name] of [[Clutter.KEY_Return, 'Enter'], [Clutter.KEY_x, 'X']]) {
+            const from = this._rect('A');
+            const toward = ['left', 'right', 'up', 'down']
+                .find(d => manager()._neighbourTile(this._window('A'), d)?.get_title() === other);
+            const keys = {left: Clutter.KEY_Left, right: Clutter.KEY_Right, up: Clutter.KEY_Up, down: Clutter.KEY_Down};
+            const to = this._rect(other);
+            await this._press(Clutter.KEY_Super_L, Clutter.KEY_x);
+            await this._press(keys[toward]);
+            await this._press(confirm);
+            await sleep(600);
+            this._check(same(this._rect('A'), to) && same(this._rect(other), from) && focused() === 'A',
+                `${name} swaps the two windows`, `${this._dump('A', other)} were ${from} ${to}`);
+        }
+        this._check(same(this._rect('A'), a) && same(this._rect(other), b), 'swapped back again');
+    }
+
     // Super+Ctrl+Arrows resize without entering a mode.
     async _directResize(area, lookup) {
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -439,10 +482,10 @@ export default class Driver extends Extension {
         // Stacking
         await focus('A');
         const tile = this._rect('A');
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_s);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
         this._check(same(titles(), ['A']) && tabBars().length === 1 &&
             this._rect('A')[1] === tile[1] + 34 && this._rect('A')[3] === tile[3] - 34,
-        'Super+S creates a stack', `${titles()} ${this._dump('A')} was ${tile}`);
+        'Super+D creates a stack', `${titles()} ${this._dump('A')} was ${tile}`);
         this._check(hint().y === tile[1] - 3, 'hint includes the tabs', `${hint().y}`);
 
         await this._drag(center('B'), center('A'), Clutter.BUTTON_PRIMARY);
@@ -486,11 +529,11 @@ export default class Driver extends Extension {
         this._check(!same(this._rect('A'), this._rect('B')), 'left windows are tiled apart',
             this._dump('A', 'B'));
 
-        // Super+S again spreads the stack that B still owns.
+        // Super+D again spreads the stack that B still owns.
         await focus('B');
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_s);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
         this._check(tabBars().length === 0 && this._fills(area, 'A', 'B', 'D'),
-            'Super+S dissolves the stack', this._dump('A', 'B', 'D'));
+            'Super+D dissolves the stack', this._dump('A', 'B', 'D'));
 
         // Animations
         settings.set_int('animation-duration', 1000);
@@ -576,7 +619,7 @@ export default class Driver extends Extension {
 
         // Disabling with a stack leaves nothing behind.
         await focus('A');
-        await this._press(Clutter.KEY_Super_L, Clutter.KEY_s);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
         await this._drag(center('B'), center('A'), Clutter.BUTTON_PRIMARY);
         const decorationActors = () => global.window_group.get_children()
             .filter(c => c.style_class?.startsWith('scooch')).length;
@@ -711,6 +754,29 @@ export default class Driver extends Extension {
             Clutter.BUTTON_PRIMARY);
         await sleep(600);
         this._check(monitor(left) === secondary, 'dragged to the second monitor', dump());
+
+        // Swapping with a window on the other monitor.
+        await focus(left);
+        const across = ['left', 'right'].find(d => {
+            const found = manager()._neighbourTile(this._window(left), d);
+            return found && found.get_monitor() !== monitor(left);
+        }) ?? 'left';
+        const arrow = across === 'left' ? Clutter.KEY_Left : Clutter.KEY_Right;
+        const home_ = monitor(left);
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_x);
+        for (let i = 0; i < 6 && manager()._swapMode._target?.get_monitor() === home_; i++)
+            await this._press(arrow);
+        const partner = manager()._swapMode._target;
+        const mine = this._rect(left);
+        const theirs = partner.get_frame_rect();
+        const target = [theirs.x, theirs.y, theirs.width, theirs.height];
+        await this._press(Clutter.KEY_Return);
+        await sleep(900);
+        const now = partner.get_frame_rect();
+        this._check(monitor(left) !== home_ && partner.get_monitor() === home_ &&
+            JSON.stringify(this._rect(left)) === JSON.stringify(target) &&
+            JSON.stringify([now.x, now.y, now.width, now.height]) === JSON.stringify(mine),
+        'swap across monitors', `${dump()} wanted ${target} and ${mine}`);
 
         // The same with the whole monitor, by the mouse or GNOME itself.
         this._window(other).move_to_monitor(secondary);
@@ -1028,6 +1094,7 @@ export default class Driver extends Extension {
         await this._corners(manager);
         await this._launchers(lookup);
         await this._directResize(area, lookup);
+        await this._swapping(lookup);
         await this._halves(area, lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});

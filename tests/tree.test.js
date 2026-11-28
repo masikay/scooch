@@ -2,7 +2,7 @@
 
 import System from 'system';
 
-import {Tree} from '../lib/tree.js';
+import {Tree, swapTiles} from '../lib/tree.js';
 
 const AREA = {x: 0, y: 0, width: 1000, height: 600};
 let failures = 0;
@@ -167,6 +167,19 @@ tree.addToStack('b', 'c');
 tree.layout(AREA, {tab: 30});
 tree.swap('a', 'b');
 equal([tree.stackOf('a'), tree.stackOf('c').items], [null, ['c', 'b']], 'swapping moves whole stacks');
+
+// Swapping tiles, also between two trees.
+tree = build('a', 'b');
+const second = build('c', 'd');
+second.toggleStack('d');
+second.addToStack('c', 'd');
+swapTiles(tree, 'a', second, 'c');
+tree.layout(AREA);
+second.layout(AREA);
+equal([tree.stackOf('c').items, tree.has('a'), second.has('a'), second.stackOf('a'), tree.size, second.size],
+    [['d', 'c'], false, true, null, 3, 1], 'swap across trees moves whole stacks');
+swapTiles(tree, 'c', tree, 'd');
+equal(tree.stackOf('c').items, ['d', 'c'], 'tabs of one tile are not swapped');
 
 print(failures ? `${failures} failure(s)` : 'All tree tests passed');
 System.exit(failures ? 1 : 0);

@@ -107,7 +107,7 @@
       <summary>Pixels per step in keyboard resize mode</summary>
     </key>
     <key name="toggle-stack" type="as">
-      <default>['&lt;Super&gt;s']</default>
+      <default>['&lt;Super&gt;d']</default>
       <summary>Stack or unstack windows</summary>
     </key>
     <key name="resize-mode" type="as">
@@ -166,6 +166,10 @@
     <key name="close-window" type="as">
       <default>['&lt;Super&gt;q']</default>
       <summary>Close the focused window</summary>
+    </key>
+    <key name="swap-windows" type="as">
+      <default>['&lt;Super&gt;x']</default>
+      <summary>Choose a window to swap places with</summary>
     </key>
   </schema>
 </schemalist>

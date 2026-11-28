@@ -34,6 +34,7 @@ export default class ScoochExtension extends Extension {
             'toggle-orientation': () => this._manager.toggleOrientation(),
             'toggle-stack': () => this._manager.toggleStack(),
             'resize-mode': () => this._manager.startResize(),
+            'swap-windows': () => this._manager.startSwap(),
         };
         for (const direction of DIRECTIONS) {
             this._actions[`focus-${direction}`] = () => this._manager.focus(direction);

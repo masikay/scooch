@@ -55,22 +55,27 @@ toggle only concern the primary monitor.
 | Super+Y | Toggle tiling on the workspace (or on the secondary monitor) |
 | Super+G | Toggle floating for the focused window |
 | Super+O | Toggle split orientation |
-| Super+S | Stack the focused window, or dissolve its stack |
+| Super+D | Stack the focused window, or dissolve its stack |
 | Super+Arrows | Move focus (left and right also switch tabs) |
 | Super+Shift+Arrows | Move the window (reorders tabs, joins or leaves stacks) |
 | Super+Ctrl+Arrows | Resize, moving the window divider in the arrow direction |
 | Super+R | Resize mode |
+| Super+X | Swap mode: choose another window to swap places with |
 | Super+drag | Move a window (GNOME default) |
 | Super+middle drag | Resize a window (GNOME default) |
 
 While the extension is enabled, system shortcuts using the same keys (maximize,
-half tiling, move to monitor, rotation lock, Quick Settings) are removed, and
+half tiling, move to monitor, rotation lock) are removed, and
 restored when it is disabled. This can be turned off in the preferences.
 
 With Super+Ctrl+Arrows the effect depends on where the window is: for a window on
 the left, Right makes it bigger and Left smaller; for a window on the right it is
 the opposite. Up and Down work the same way. Floating windows follow the half of
 the screen they are in.
+
+Super+X enters swap mode: the arrows (or H J K L) highlight another tile, on any
+monitor, Enter or X swap the two and Escape or a mouse click cancel. Stacks move
+as a whole.
 
 Super+R enters resize mode, where the arrows (or H J K L) alone do the same as
 Super+Ctrl+Arrows. Escape, Enter or a mouse click leave the mode.
@@ -79,7 +84,7 @@ Super+Shift+Arrows towards a side with no window gives the window that whole hal
 of the screen: for example a window filling the top half can be sent to the left
 or right half. Pressed again, it moves on to the next monitor.
 
-To build a stack, press Super+S on a window, then drag other windows onto its
+To build a stack, press Super+D on a window, then drag other windows onto its
 tabs or its centre (or move them into it with Super+Shift+Arrows).
 
 With the master switch off, none of the shortcuts above is active, the

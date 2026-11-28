@@ -82,6 +82,7 @@ export default class ScoochPreferences extends ExtensionPreferences {
             ['resize-up', 'Resize upwards'],
             ['resize-down', 'Resize downwards'],
             ['resize-mode', 'Resize mode'],
+            ['swap-windows', 'Swap mode'],
             ['focus-left', 'Focus left'],
             ['focus-right', 'Focus right'],
             ['focus-up', 'Focus up'],

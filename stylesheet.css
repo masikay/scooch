@@ -46,8 +46,8 @@
     padding: 0 6px;
 }
 
-/* Instructions shown in keyboard resize mode. */
-.scooch-resize-label {
+/* Instructions shown in the keyboard modes. */
+.scooch-mode-label {
     padding: 12px 18px;
 }
 
