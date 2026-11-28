@@ -175,13 +175,19 @@ export default class Driver extends Extension {
         this._check(!together() && label === 'Unstack' && this._rect('B')[0] > this._rect('A')[0] &&
             this._fills(area, 'A', 'B', 'D'),
         'dragging a tab to an edge unstacks it', `${label} ${this._dump('A', 'B', 'D')}`);
+        this._check(!stacked() && manager()._decorations._tabBars.size === 0,
+            'the window left alone loses its stack', `${stacked()}`);
 
         await stack();
         const d = this._rect('D');
         const stayed = this._rect('B');
         await dragTab('A', [d[0] + d[2] / 2, d[1] + d[3] / 2 + 30], read);
-        // A now shares the tile of D, B keeps its place.
-        this._check(!together() && label === 'Split' && this._rect('B').join() === stayed.join() &&
+        // A now shares the tile of D. B keeps its place, and gets back the
+        // room of the tab bar.
+        this._check(!stacked() && manager()._decorations._tabBars.size === 0 &&
+            this._rect('B')[3] === stayed[3] + 34, 'no tab bar is left behind',
+        `${stacked()} ${stayed} -> ${this._rect('B')}`);
+        this._check(!together() && label === 'Split' && this._rect('B')[0] === stayed[0] &&
             this._rect('A')[0] === d[0] && this._rect('D')[0] === d[0] && this._rect('D')[3] < d[3],
         'a tab dragged onto another window leaves alone', `${label} ${this._dump('A', 'B', 'D')}`);
         this._check(manager()._grab === null && !manager()._preview, 'the drag ends cleanly');
