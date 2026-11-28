@@ -9,8 +9,9 @@ Automatic tiling for GNOME Shell 51, modelled on the autotiling of COSMIC deskto
 - New windows split the focused window along its longer axis (binary tree layout,
   one per workspace and monitor).
 - Closing or minimizing a window gives its space to its neighbour.
-- Drag a tiled window onto the centre of another to swap them, or near an edge
-  to split it. A preview shows the result.
+- Drag a tiled window onto another: drop it on the "Stack" band that appears at
+  the top to stack them, on the centre to swap them, or near an edge to split. A
+  preview shows the result.
 - Resizing with the mouse moves the dividers.
 - Any window can be made floating. Dialogs and non resizable windows always float.
 - Tiling can be toggled per workspace (keyboard or Quick Settings).
@@ -84,8 +85,9 @@ Super+Shift+Arrows towards a side with no window gives the window that whole hal
 of the screen: for example a window filling the top half can be sent to the left
 or right half. Pressed again, it moves on to the next monitor.
 
-To build a stack, press Super+D on a window, then drag other windows onto its
-tabs or its centre (or move them into it with Super+Shift+Arrows).
+To build a stack, drag a window onto the "Stack" band of another one, or press
+Super+D on a window. Windows can then be added by dragging them onto its tabs or
+its centre, or moved into it with Super+Shift+Arrows.
 
 With the master switch off, none of the shortcuts above is active, the
 application ones included.

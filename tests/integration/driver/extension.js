@@ -52,7 +52,7 @@ export default class Driver extends Extension {
         return !overlap && covered > 0.94 * area.width * area.height;
     }
 
-    async _drag(from, to, button) {
+    async _drag(from, to, button, beforeDrop = null) {
         const time = () => GLib.get_monotonic_time();
         const press = Clutter.ButtonState.PRESSED;
         const release = Clutter.ButtonState.RELEASED;
@@ -68,6 +68,7 @@ export default class Driver extends Extension {
             await sleep(80);
         }
         await sleep(400);
+        await beforeDrop?.();
         this._pointer.notify_button(time(), button, release);
         await sleep(100);
         this._keyboard.notify_keyval(time(), Clutter.KEY_Super_L, Clutter.KeyState.RELEASED);
@@ -128,6 +129,49 @@ export default class Driver extends Extension {
         this._check(!same(this._rect('A'), this._rect('B')), 'the other window keeps the rest');
         this._window('D').unminimize();
         await sleep(1200);
+    }
+
+    // Dragging over a window offers to stack the two.
+    async _stackByDrag(area, lookup) {
+        const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+        const manager = () => lookup().stateObj._manager;
+        const tree = () => manager()._treeOf(this._window('A'));
+        const middle = t => {
+            const [x, y, w, h] = this._rect(t);
+            return [x + w / 2, y + 30 + (h - 60) / 2 + 30];
+        };
+        const band = t => {
+            const [x, y, w] = this._rect(t);
+            return [x + w / 2, y + 25];
+        };
+        let seen = null;
+        const look = async name => {
+            const zone = manager()._stackZone;
+            seen = {
+                zone: !!zone?.visible,
+                label: manager()._preview?.child.text,
+            };
+            await this._screenshot(name);
+        };
+
+        this._window('A').activate(global.get_current_time());
+        await sleep(900);
+        const a = this._rect('A');
+        const b = this._rect('B');
+        await this._drag(middle('A'), middle('B'), Clutter.BUTTON_PRIMARY, () => look('offer'));
+        this._check(seen.zone && seen.label === 'Swap' && same(this._rect('A'), b) && same(this._rect('B'), a),
+            'over the middle: stacking is offered, dropping swaps', `${JSON.stringify(seen)} ${this._dump('A', 'B')}`);
+        this._check(!manager()._stackZone && !manager()._preview, 'the offer goes away after the drop');
+
+        await this._drag(middle('A'), band('B'), Clutter.BUTTON_PRIMARY, () => look('stack-drop'));
+        await sleep(600);
+        this._check(seen.label === 'Stack' && tree().stackOf(this._window('A'))?.items.length === 2 &&
+            tree().sameLeaf(this._window('A'), this._window('B')),
+        'dropping on the band stacks the two windows', `${JSON.stringify(seen)} ${this._dump('A', 'B')}`);
+
+        await this._press(Clutter.KEY_Super_L, Clutter.KEY_d);
+        this._check(!tree().stackOf(this._window('A')) && this._fills(area, 'A', 'B', 'D'),
+            'the new stack can be dissolved', this._dump('A', 'B', 'D'));
     }
 
     // Super+X chooses a window to swap with.
@@ -1095,6 +1139,7 @@ export default class Driver extends Extension {
         await this._launchers(lookup);
         await this._directResize(area, lookup);
         await this._swapping(lookup);
+        await this._stackByDrag(area, lookup);
         await this._halves(area, lookup);
 
         Main.extensionManager.openExtensionPrefs('scooch@astolfisullaluna.it', '', {});

@@ -64,3 +64,16 @@
     min-width: 2em;
     text-align: right;
 }
+
+/* Offered at the top of a window while another one is dragged over it. */
+.scooch-stack-zone {
+    background-color: rgba(30, 30, 34, 0.85);
+    border: 2px solid -st-accent-color;
+    border-radius: 15px;
+    color: #ffffff;
+    font-weight: bold;
+}
+
+.scooch-drop-label {
+    padding: 8px 16px;
+}
